@@ -4,7 +4,7 @@ import { L } from '../lib/i18n.ts';
 import { notFound } from '../lib/errors.ts';
 import { parse } from '../lib/validate.ts';
 import { genreArtPng } from '../services/ogimage.ts';
-import { buildArtistSeo, buildBlogSeo, buildCollectionSeo, buildDirectorySeo, buildEventSeo, buildOrganizerSeo, buildProjectSeo, llmsTxt, pageMarkdown, robotsTxt, sitemapPages, sitemapXml } from '../services/seo.ts';
+import { buildArtistSeo, buildBlogSeo, buildCollectionSeo, buildDirectorySeo, buildEventSeo, buildOrganizerSeo, llmsTxt, pageMarkdown, robotsTxt, sitemapPages, sitemapXml } from '../services/seo.ts';
 
 /** robots.txt, the sitemap, llms.txt, the IndexNow key file, link-preview art, and what each public page says to search engines and AI agents. */
 export default async function seoRoutes(app: FastifyInstance) {
@@ -39,7 +39,6 @@ export default async function seoRoutes(app: FastifyInstance) {
     { prefix: 'o', api: 'organizers', build: buildOrganizerSeo, missing: L('Organiser not found', 'Không tìm thấy nhà tổ chức') },
     { prefix: 'c', api: 'collections', build: buildCollectionSeo, missing: L('Collection not found', 'Không tìm thấy bộ sưu tập') },
     { prefix: 'a', api: 'artists', build: buildArtistSeo, missing: L('Artist not found', 'Không tìm thấy nghệ sĩ') },
-    { prefix: 'p', api: 'projects', build: buildProjectSeo, missing: L('Project not found', 'Không tìm thấy dự án') },
     { prefix: 'blog', api: 'blog', build: buildBlogSeo, missing: L('Post not found', 'Không tìm thấy bài viết') },
   ] as const;
   for (const k of kinds) {

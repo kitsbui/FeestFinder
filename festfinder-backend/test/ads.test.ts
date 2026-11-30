@@ -160,8 +160,11 @@ describe('advertising', () => {
     assert.ok(mailed.some((r) => r.address === 'minh@example.com'), 'the account hears it by email');
     assert.ok(mailed.some((r) => r.address === 'lan@zenkai.test'), 'and the contact address the form gave');
 
-    // Not before its first day.
+    // Not before its first day; inside its dates it is served first (no spend yet: the lowest share of its budget).
     assert.notEqual((await env.as().get('/ads?placement=banner')).body.ad?.id, made.body.id);
+    env.clock.set('2026-10-05T10:00:00+07:00');
+    assert.equal((await env.as().get('/ads?placement=banner')).body.ad?.id, made.body.id, 'inside its dates');
+    env.clock.set('2026-09-14T10:00:00+07:00');
   });
 
   it('declined, the brand hears the team’s reply at the contact address', async () => {
@@ -194,6 +197,24 @@ describe('advertising', () => {
 
     const back = await env.as(minh).get('/me/ad-inquiries');
     assert.equal(back.body.items.find((x: any) => x.brand === 'Mây Kombucha').campaign.remaining, 0);
+    env.clock.set('2026-09-14T10:00:00+07:00');
+  });
+
+  it('a brand booked for the feed is served inside its dates, not before or after', async () => {
+    env.clock.set('2026-09-14T10:00:00+07:00');
+    const sent = await env.as(minh).post('/ad-inquiries', { ...base, brand: 'Chợ Đêm Coffee', contactName: 'Hòa Nguyễn', email: 'hoa@chodem.test', placements: ['feed'], startsOn: '2026-10-10', endsOn: '2026-10-20' });
+    assert.equal(sent.status, 201, JSON.stringify(sent.body));
+    const made = await env.as(admin).post(`/admin/ads/inquiries/${sent.body.id}/approve`, {});
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    const c = await one<any>(env.ctx.db, 'select placement, starts_on, ends_on from ad_campaigns where id = $1', [made.body.id]);
+    assert.equal(c.placement, 'feed');
+    // The seeded feed ads have spent a share of their budgets, so this one (nothing spent) is served first while it runs.
+    env.clock.set('2026-10-09T10:00:00+07:00');
+    assert.notEqual((await env.as().get('/ads?placement=feed')).body.ad?.id, made.body.id, 'not before its first day');
+    env.clock.set('2026-10-15T10:00:00+07:00');
+    assert.equal((await env.as().get('/ads?placement=feed')).body.ad?.id, made.body.id, 'inside its dates');
+    env.clock.set('2026-10-21T10:00:00+07:00');
+    assert.notEqual((await env.as().get('/ads?placement=feed')).body.ad?.id, made.body.id, 'not after its last day');
     env.clock.set('2026-09-14T10:00:00+07:00');
   });
 });

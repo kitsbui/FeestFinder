@@ -1,7 +1,6 @@
 'use client';
 /**
- * A picture as a link: a person's or an artist's photo, an organiser's logo or cover, a project's
- * cover, a moment. Only an event's own media is uploaded (console/events/parts.tsx Upload). The
+ * A picture as a link: a person's or an artist's photo, an organiser's logo or cover, a moment. Only an event's own media is uploaded (console/events/parts.tsx Upload). The
  * link is checked by the API (POST /images/check) when it is pasted, on Enter or when the field
  * is left, and the preview shows what will be saved; saving checks it again.
  */

@@ -23,6 +23,8 @@ import { priceLine } from '../web/price';
 
 /** The last step's page preview (design v2 phase 16): loaded when that step shows, never with the form. */
 const ReviewPreview = dynamic(() => import('./wizard-preview').then((m) => m.ReviewPreview), { ssr: false });
+/** The venue's pin on a map (Studio), loaded only when the map is near the screen. */
+const PinMap = dynamic(() => import('./pin-map').then((m) => m.PinMap), { ssr: false });
 import { useKd } from '../runtime';
 import { Button, buttonClass, Chip } from '../ui/actions';
 import { FieldError, FieldLabel, Input, Segmented, Select, SwitchRow, TextArea } from '../ui/forms';
@@ -32,7 +34,7 @@ import { SkipLink } from '../ui/skip-link';
 import { BackLink } from '../ui/back-link';
 import { STUDIO } from './copy';
 import { useStudio } from './root';
-import { AGES, check, type City, clearSend, COMMON_STYLES, type Draft, type Form, fromDraft, int, markSend, NAME_MAX, payload, pendingSend, type Payload, readLocal, STEP_KEYS, STYLE_MAX, STYLES, url, type Venue, writeLocal } from './wizard-model';
+import { AGES, check, type City, cityAtPoint, clearSend, COMMON_STYLES, type Draft, type Form, fromDraft, int, markSend, NAME_MAX, payload, pendingSend, type Payload, readLocal, STEP_KEYS, STYLE_MAX, STYLES, url, type Venue, writeLocal } from './wizard-model';
 import { Appeal, Lineup, Upload, VenueField } from './fields';
 
 /** A calendar day moved by n days. */
@@ -72,7 +74,8 @@ export function Wizard() {
       ask ? FF.maybe(FF.get('/organizer/events/' + encodeURIComponent(ask)), null) : Promise.resolve(null),
     ]).then(([meta, v, d]: [{ cities: City[]; defaultCity: string }, { items: Venue[] }, Draft | null]) => {
       setCities(meta.cities);
-      setVenues(v.items);
+      // Venues in a city FeestFinder does not list yet (Phuket) are not offered.
+      setVenues(v.items.filter((x) => meta.cities.some((c) => c.slug === x.city)));
       // A form filled before signing in carries on (as this organiser's draft once it saves).
       const kept = d ? null : readLocal();
       const form = kept ? { ...fromDraft(null, org.logoUrl, meta.defaultCity), ...kept } : fromDraft(d, org.logoUrl, meta.defaultCity);
@@ -86,7 +89,7 @@ export function Wizard() {
 
   const editable = !draft || ['draft', 'rejected'].includes(draft.status);
   const live = draft?.status === 'live' || draft?.status === 'in_review';
-  const city = cities.find((c) => c.slug === (f?.venueId ? draft?.city ?? f.city : f?.city));
+  const city = cities.find((c) => c.slug === f?.city);
   const currency = city?.currency ?? draft?.currency ?? 'VND';
 
   // Saves what changed: the draft is created on the first change, then patched. Live listings save on the button only.
@@ -162,8 +165,10 @@ export function Wizard() {
       // The listing it became (in review, or live for the team): the header stops saying "Nháp".
       const out = await FF.post('/organizer/events/' + id.current + '/submit');
       setDraft((d) => ({ ...(d ?? {}), ...out } as Draft));
-      setSent({ boost: 'none' });
       FF.track('wizard_step', { kind: 'submitted', role: 'organizer' });
+      // Promote after review: the ads form opens on the event just sent (owner, 2026-11-30).
+      if (form.promote && id.current) { location.assign('/studio/ads?event=' + encodeURIComponent(id.current)); return; }
+      setSent({ boost: 'none' });
       void reload();
     } catch (e) { kd.toast(FF.errorText(e, lang)); }
     setBusy(false);
@@ -181,7 +186,7 @@ export function Wizard() {
     if (!p) return;
     clearSend();
     setOpen(check(f).missing[0]?.step ?? 3);
-    if (p.send && !check(f).missing.length) void sendForm(f);
+    if (p.send && !check(f).missing.length) void sendForm({ ...f, promote: p.promote });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the page has its organiser; the send is cleared first
   }, [guest, draft, f]);
 
@@ -198,7 +203,7 @@ export function Wizard() {
   const submit = async () => {
     // Before signing in: sign in now; the organiser is made, and the submit is sent once the form is back (`markSend`).
     if (guest) {
-      markSend(ready);
+      markSend(ready, f.promote);
       writeLocal(f);
       FF.track('wizard_step', { kind: 'signin', role: 'guest' });
       if (kd.requireSignIn(undefined, T.wSignSubmit)) kd.openRolePicker('organizer');
@@ -272,7 +277,7 @@ export function Wizard() {
       </header>
 
       <main id="main" className="kd-wrap pb-12 pt-7">
-        {/* "Đăng sự kiện" posts an event or a project; a new listing can still become a project. */}
+        {/* "Đăng sự kiện" posts an event. */}
         <div className="kd-split gap-[clamp(24px,4vw,56px)]">
           <form className="kd-main flex max-w-[720px] flex-col" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             <div className="flex items-baseline justify-between gap-3 border-b border-line-1 pb-2">
@@ -342,16 +347,27 @@ export function Wizard() {
                   <div className="flex flex-col gap-2"><FieldLabel htmlFor="evStart">{T.fDoors}</FieldLabel><Input id="evStart" type="time" className="kd-num" value={f.start} onChange={(e) => set({ start: e.target.value })} /></div>
                   <div className="flex flex-col gap-2"><FieldLabel htmlFor="evEnd">{T.fEnd}</FieldLabel><Input id="evEnd" type="time" className="kd-num" value={f.end} onChange={(e) => set({ end: e.target.value })} /></div>
                 </div>
-                <VenueField lang={lang} venues={venues} recent={recent} value={{ id: f.venueId, name: f.venueName }} onChange={(v) => set({ venueId: v.id, venueName: v.name })} />
+                <VenueField lang={lang} venues={venues} recent={recent} value={{ id: f.venueId, name: f.venueName }} onChange={(v) => set({ venueId: v.id, venueName: v.name, ...(v.id ? { city: v.city ?? f.city, address: v.address ?? '', lat: v.lat ?? null, lng: v.lng ?? null } : {}) })} />
+                <div className="flex flex-col gap-2">
+                  <FieldLabel htmlFor="evAddr">{T.fAddress}</FieldLabel>
+                  <Input id="evAddr" value={f.address} maxLength={240} onChange={(e) => set({ address: e.target.value })} />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <FieldLabel htmlFor="evEntryNote">{T.fEntryNote}</FieldLabel>
+                  <Input id="evEntryNote" value={f.entryNote} maxLength={200} placeholder={T.fEntryNotePh} onChange={(e) => set({ entryNote: e.target.value })} />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <span className="kd-flabel">{T.fPin}</span>
+                  <PinMap lang={lang} cities={cities} city={city} pin={f.lat !== null && f.lng !== null ? { lat: f.lat, lng: f.lng } : null} onPick={(p) => set({ lat: p.lat, lng: p.lng, city: p.city })} />
+                </div>
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
-                  {!f.venueId ? (
-                    <div className="flex flex-col gap-2">
-                      <FieldLabel htmlFor="evCity">{T.fCity}</FieldLabel>
-                      <Select id="evCity" value={f.city} onChange={(e) => set({ city: e.target.value })}>
-                        {cities.map((c) => <option key={c.slug} value={c.slug}>{tx(c.name, lang)}</option>)}
-                      </Select>
-                    </div>
-                  ) : null}
+                  <div className="flex flex-col gap-2">
+                    <FieldLabel htmlFor="evCity">{T.fCity}</FieldLabel>
+                    {/* A city the pin or the picked venue no longer sits in drops the pin, so the pin never lands in another city. */}
+                    <Select id="evCity" value={f.city} onChange={(e) => set({ city: e.target.value, ...(f.lat !== null && f.lng !== null && cityAtPoint(cities, f.lat, f.lng)?.slug !== e.target.value ? { lat: null, lng: null } : {}) })}>
+                      {cities.map((c) => <option key={c.slug} value={c.slug}>{tx(c.name, lang)}</option>)}
+                    </Select>
+                  </div>
                   <div className="flex flex-col gap-2">
                     <FieldLabel htmlFor="evAge">{T.fAge}</FieldLabel>
                     <Select id="evAge" value={f.age} onChange={(e) => set({ age: e.target.value as Form['age'] })}>
@@ -446,6 +462,20 @@ export function Wizard() {
                   <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 size-5 accent-info" />
                   <span className="kd-t">{T.agree}</span>
                 </label>
+                {live ? null : (
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={!!f.promote}
+                      onChange={(e) => {
+                        set({ promote: e.target.checked });
+                        if (e.target.checked) FF.track('wizard_step', { kind: 'promote', role: guest ? 'guest' : 'organizer' });
+                      }}
+                      className="mt-0.5 size-5 accent-info"
+                    />
+                    <span className="kd-t">{T.promoteAfter}</span>
+                  </label>
+                )}
                 <div className="flex flex-wrap items-center gap-3">
                   <Button size="lg" onClick={() => setOpen(2)}>{T.wBack}</Button>
                   {guest

@@ -71,8 +71,6 @@ export interface EventDetail extends Omit<Card, 'organizer'> {
   friends?: { going: { id: string; name: string; photoUrl: string | null }[]; interested: { id: string; name: string; photoUrl: string | null }[] };
   /** "Nghe trước": a mix of each lineup artist who has a profile (festfinder-backend services/mixes.ts lineupPreviews). */
   previews?: { id: string; provider: string; providerLabel: string; title: string; playSrc: string; height: number; thumbnailUrl: string | null; durationS: number | null; artist: { name: string; slug: string } }[];
-  /** Sponsors who backed the project this night came from (festfinder-backend services/projects.ts). */
-  sponsors?: { name: string }[];
   /** "Đặt xe": the ride apps of the event's country, for a night still to come (festfinder-backend lib/rides.ts). */
   rides?: RideOption[];
   phase: 'before' | 'live' | 'after' | string;
@@ -104,6 +102,8 @@ export interface EventDetail extends Omit<Card, 'organizer'> {
   travel?: string | null;
   entryRules?: string | null;
   dressCode?: string | null;
+  /** How to get in to the venue: the floor, the gate or the entrance (migration 071). */
+  entryNote?: string | null;
 }
 
 export interface Discussion {

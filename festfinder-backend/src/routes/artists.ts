@@ -83,7 +83,7 @@ export default async function artistRoutes(app: FastifyInstance) {
   });
 
   /**
-   * Names for a lineup field (a project's): every profile with that name, run or waiting to be
+   * Names for a lineup field: every profile with that name, run or waiting to be
    * claimed, none the team hid. The profiles artists run come first.
    */
   app.get('/artists/suggest', async (req) => {

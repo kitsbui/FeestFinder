@@ -1,93 +1,13 @@
 import type { Ctx } from '../../context.ts';
 import { many, type Queryable } from '../../db/index.ts';
 import type { Lang } from '../../lib/i18n.ts';
-import { formatMoney } from '../../lib/money.ts';
 import { cityLabel, launchedCities } from '../../lib/places.ts';
 import { styleByKey } from '../../lib/styles.ts';
 import { searchArtists } from '../artists.ts';
 import { OG_HEIGHT, OG_WIDTH } from '../ogimage.ts';
-import { loadProject, presentProject } from '../projects.ts';
-import { abs, addressOf, baseOf, clip, crumbList, type DirectorySeo, type Fact, inLang, longDate, ogFallback, type ProjectSeo, PUBLIC_EVENT, ROBOTS, shortDay, siteNodes, t, text, vnIso } from './shared.ts';
+import { baseOf, clip, crumbList, type DirectorySeo, inLang, ogFallback, PUBLIC_EVENT, ROBOTS, shortDay, siteNodes, t, text, vnIso } from './shared.ts';
 
-/* The artist directory and project pages for search engines and AI assistants. Part of services/seo.ts. */
-
-/**
- * A public project page (services/projects.ts): what the idea is, where and when, what it is
- * looking for, who is on board. Drafts and projects in review have no page (null).
- */
-export async function buildProjectSeo(ctx: Ctx, slug: string, lang: Lang = 'vi'): Promise<ProjectSeo | null> {
-  const x = await loadProject(ctx.db, { slug });
-  if (!x || !['open', 'realized', 'closed'].includes(x.p.status)) return null;
-  const pr = presentProject(x.p, { packages: x.packages, counts: x.counts, event: x.event, lineup: x.lineup });
-  const vi = lang === 'vi';
-  const base = baseOf(ctx);
-  const path = `/p/${pr.slug}`;
-  const alternates = { vi: `${base}${path}`, en: `${base}${path}?lang=en`, 'x-default': `${base}${path}` };
-  const url = alternates[lang];
-  const city = text(pr.city.label, lang);
-  const seeking = pr.seeking.map((k) => text(k.label, lang));
-  const money = (n: number | null) => (n == null ? '' : formatMoney(n, pr.currency, lang));
-  const onBoard = Object.entries(pr.onBoard).reduce((n, [, v]) => n + (v as number), 0);
-  const summary = vi
-    ? `${pr.title}: dự án sự kiện ở ${city}${seeking.length ? `, đang tìm ${seeking.join(', ').toLowerCase()}` : ''}. ${pr.pitch}`.trim()
-    : `${pr.title}: an event project in ${city}${seeking.length ? `, looking for ${seeking.join(', ').toLowerCase()}` : ''}. ${pr.pitch}`.trim();
-  const description = clip(summary, 160);
-  const title = [`${pr.title} – ${t('project', lang).toLowerCase()} ${city}`, pr.title].find((s) => s.length <= 62) ?? clip(pr.title, 62);
-  const image = pr.coverUrl
-    ? { url: abs(ctx, pr.coverUrl)!, width: 1600, height: 900, type: 'image/jpeg' }
-    : { url: ogFallback(base), width: OG_WIDTH, height: OG_HEIGHT, type: 'image/png' };
-  const crumbs = [{ name: 'FeestFinder', path: inLang('/', lang) }, { name: t('projects', lang), path: inLang('/p', lang) }, { name: pr.title, path: inLang(path, lang) }];
-  const facts: Fact[] = [
-    { label: t('cities', lang), value: city },
-    { label: t('target', lang), value: pr.targetOn ? longDate(pr.targetOn, lang) : '', datetime: pr.targetOn ?? undefined },
-    { label: t('type', lang), value: text(pr.eventType?.label, lang) },
-    { label: t('styles', lang), value: pr.styles.map((s) => text(s.label, lang)).join(', ') },
-    { label: t('seeking', lang), value: seeking.join(', ') },
-    { label: t('lineup', lang), value: pr.lineup.map((a) => a.name).join(', ') },
-    { label: t('budget', lang), value: money(pr.budget) },
-    { label: t('waitlist', lang), value: pr.waitlist.count || pr.waitlist.target ? (pr.waitlist.target ? `${pr.waitlist.count} / ${pr.waitlist.target}` : String(pr.waitlist.count)) : '' },
-    { label: t('capacity', lang), value: pr.capacity ? String(pr.capacity) : '' },
-    { label: t('onBoard', lang), value: onBoard ? String(onBoard) : '' },
-    { label: t('by', lang), value: pr.owner.name ?? t('member', lang) },
-    ...(pr.event ? [{ label: t('realized', lang), value: pr.event.title, href: inLang(`/e/${pr.event.slug}`, lang) }] : []),
-  ].filter((f) => f.value);
-  const ids = { page: url, project: `${url}#project`, crumbs: `${url}#breadcrumb` };
-  const graph = [
-    ...siteNodes(base),
-    {
-      '@type': 'WebPage', '@id': ids.page, url, name: `${title} | FeestFinder`, description, inLanguage: lang,
-      isPartOf: { '@id': `${base}/#website` }, breadcrumb: { '@id': ids.crumbs }, mainEntity: { '@id': ids.project },
-      primaryImageOfPage: { '@type': 'ImageObject', url: image.url, width: image.width, height: image.height },
-      datePublished: vnIso(pr.publishedAt) ?? undefined, dateModified: vnIso(pr.updatedAt),
-    },
-    {
-      '@type': 'Project', '@id': ids.project, name: pr.title, description: pr.pitch || description, url, image: image.url,
-      location: { '@type': 'Place', address: { '@type': 'PostalAddress', ...addressOf(pr.city.slug), addressCountry: addressOf(pr.city.slug).country } },
-      // What it asks for, as demands (schema.org `seeks`).
-      seeks: seeking.map((name) => ({ '@type': 'Demand', name })),
-      sameAs: pr.link ?? undefined,
-      subjectOf: pr.event ? { '@type': 'Event', url: base + inLang(`/e/${pr.event.slug}`, lang), name: pr.event.title } : undefined,
-    },
-    crumbList(base, ids.crumbs, crumbs),
-  ];
-  return {
-    kind: 'project', lang, url, canonical: url, alternates, markdown: `${path}.md${vi ? '' : '?lang=en'}`,
-    title: `${title} | FeestFinder`, description,
-    // A closed project keeps its page for links, out of search results.
-    robots: x.p.status === 'closed' ? 'noindex, follow' : ROBOTS,
-    image: { ...image, alt: pr.title },
-    publishedAt: vnIso(pr.publishedAt) ?? null,
-    updatedAt: vnIso(pr.updatedAt)!,
-    headings: { facts: t('facts', lang), about: t('about', lang), upcoming: t('upcoming', lang), past: t('pastEvents', lang), updated: t('updated', lang) },
-    page: {
-      crumbs, kicker: [t('project', lang), city].join(' · '), h1: pr.title, summary, facts,
-      about: [pr.story, text(pr.disclaimer, lang)].filter(Boolean).join('\n\n'),
-      upcoming: [], past: [],
-      otherLang: { label: t('otherLang', lang), path: vi ? `${path}?lang=en` : path },
-    },
-    jsonLd: { '@context': 'https://schema.org', '@graph': JSON.parse(JSON.stringify(graph)) },
-  };
-}
+/* The artist directory pages for search engines and AI assistants. Part of services/seo.ts. */
 
 /** Which directory page a key names: '' for all artists, 'style:hard-techno', 'city:tokyo'. */
 export function directoryScope(key: string): { style?: string; city?: string } | null {

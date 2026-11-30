@@ -87,7 +87,7 @@ test.describe('Studio, signed in', () => {
     // A primary that cannot act yet has no halo: the glow breathes only on one that can.
     const halo = (b: typeof send) => b.evaluate((el) => { const s = getComputedStyle(el, '::before'); return `${s.animationName} ${s.opacity}`; });
     expect(await halo(send)).toBe('none 0');
-    await page.getByRole('checkbox').check();
+    await page.getByRole('checkbox', { name: /^Thông tin chính xác/ }).check();
     await expect(send).toBeEnabled();
     expect(await halo(send)).not.toMatch(/^none/);
     await send.click();

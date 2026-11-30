@@ -44,7 +44,6 @@ test('"Tôi" before signing in: signing in first, then what works without an acc
   await expect(page.getByRole('button', { name: 'Đăng nhập' }).first()).toBeVisible();
   await expect(hub.getByRole('link', { name: 'Đăng sự kiện' })).toHaveAttribute('href', '/studio/new');
   // Đã lưu, Nghệ sĩ and Blog are tabs (owner, 2026-10-21); "Tôi" keeps what the tab bar leaves.
-  await expect(hub.getByRole('link', { name: 'Dự án' })).toHaveAttribute('href', '/p');
   await expect(hub.getByRole('link', { name: 'Nhà tổ chức' })).toHaveAttribute('href', '/studio');
 });
 
@@ -150,16 +149,17 @@ async function controlsInSight(page: import('@playwright/test').Page) {
  * a phone's top bar (+2 on every page) and the map's "Tối nay" (+1): home 11 → 14, event 13 → 15.
  * 2026-11-11 (owner's request): the map's "Cuối tuần" and "Miễn phí" beside "Tối nay" (+2; the demo
  * has a weekend night and free nights): home 14 → 16.
+ * 2026-11-30 (the home page is the nights by day; the map and calendar moved to /map): the three chips, each
+ * card's "Lưu" and the ads' "Ẩn quảng cáo" are in sight: home 16 → 19 (measured on the seed).
  */
-const IN_SIGHT = { home: 16, event: 15 };
+const IN_SIGHT = { home: 19, event: 15 };
 
 test('the first screens ask little: few controls in sight', async ({ page }) => {
   const problems = watch(page);
   await page.goto('/');
   await page.locator('html[data-kd-session]').waitFor({ state: 'attached' });
-  // Home page: map section, calendar, highlight, footer.
-  await expect(page.locator('section[aria-label*="Bản đồ"]')).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="cal-h"]')).toBeVisible();
+  // Home page: the chips and the nights by day.
+  await expect(page.getByRole('group', { name: 'Theo ngày' })).toBeVisible();
   const home = await controlsInSight(page);
   expect(home.n, home.names.join(' | ')).toBeLessThanOrEqual(IN_SIGHT.home);
   // Event page: go directly to a known event.

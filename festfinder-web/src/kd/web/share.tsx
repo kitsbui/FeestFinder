@@ -1,6 +1,6 @@
 'use client';
 /**
- * "Chia sẻ" on a page that is not an event (a collection, a project): the button, and the sheet
+ * "Chia sẻ" on a page that is not an event (a collection): the button, and the sheet
  * (share-sheet.tsx), which loads the first time it opens.
  */
 import { useState } from 'react';

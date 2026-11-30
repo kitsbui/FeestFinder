@@ -79,6 +79,15 @@ export function ShareButton({ lang }: { lang: Lang }) {
   );
 }
 
+/** Only the organiser of this night (a member of its organiser, by id) sees the link to promote it in Studio (owner, 2026-11-30). */
+export function PromoteLink({ lang }: { lang: Lang }) {
+  const { ev } = useEvent();
+  const kd = useKd();
+  const mine = !!ev.organizer && (kd.session?.organizers ?? []).some((o) => o.id === ev.organizer?.id);
+  if (!mine) return null;
+  return <a href={'/studio/ads?event=' + encodeURIComponent(ev.id)} className={buttonClass({})}>{T(lang).promoteEvent}</a>;
+}
+
 export function CopyAddress({ lang, text }: { lang: Lang; text: string }) {
   const [done, setDone] = useState(false);
   const t = T(lang);

@@ -2,11 +2,11 @@
 /**
  * "Tôi": a signed-in person's own places, one list shown in two places: the account menu on a
  * computer (web/chrome.tsx) and the hub at the top of /profile on a phone, where the tab bar's "Tôi"
- * leads. Their saved events, follows, projects and notifications; the workspaces
+ * leads. Their saved events, follows and notifications; the workspaces
  * (ui/workspaces.tsx); then the language, settings, feedback and signing out.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { CaretRightIcon } from '@phosphor-icons/react/ssr';
+import { CaretRightIcon, MegaphoneIcon } from '@phosphor-icons/react/ssr';
 import { FF } from '@/runtime/ff';
 import { COMMON, pick, type Lang } from '../copy';
 import { CRAFT } from '../craft';
@@ -46,8 +46,6 @@ function places(lang: Lang, me: MeCounts | null): Place[] {
   return [
     // Đã lưu is a place of the bar and the tab bar (owner, 2026-10-21), not a row here.
     { key: 'following', label: T.following, href: '/app/following' },
-    { key: 'projects', label: T.myProjects, href: inLang('/p/mine', lang) },
-    { key: 'notifications', label: T.notifications, href: '/app/notifications' },
     { key: 'alerts', label: T.alerts, href: '/app/alerts' },
     // Only once a share link has earned something (growth plan card D).
     ...(me?.commission ? [{ key: 'commission', label: T.commission, href: '/app/commission' }] : []),
@@ -55,6 +53,10 @@ function places(lang: Lang, me: MeCounts | null): Place[] {
 }
 
 const feedback = () => window.dispatchEvent(new Event('ff:feedback'));
+
+/** "Quảng cáo": an organiser's promotion in Studio, else the page for brands (owner, 2026-11-30). */
+const adsHref = (craft: string | null | undefined, lang: Lang) => (craft === 'organizer' ? '/studio/ads' : inLang('/advertise', lang));
+const AD_ICON = <MegaphoneIcon size={20} aria-hidden="true" />;
 
 /** The account menu's items (a computer). */
 export function MeMenuItems({ lang, name }: { lang: Lang; name: string }) {
@@ -75,7 +77,7 @@ export function MeMenuItems({ lang, name }: { lang: Lang; name: string }) {
       <WorkspaceItems lang={lang} current="fan" />
       <MenuSeparator />
       {/* The places the bar leaves to "Tôi" (owner, 2026-10-21). */}
-      <MenuItem href={inLang('/p', lang)}>{T.projects}</MenuItem>
+      <MenuItem href={adsHref(kd.session?.craft, lang)} external icon={AD_ICON}>{T.advertise}</MenuItem>
       <MenuItem href="/app/settings" external>{T.settings}</MenuItem>
       <MenuItem onSelect={feedback}>{T.feedback}</MenuItem>
       <MenuItem onSelect={() => kd.signOut()}>{T.signOut}</MenuItem>
@@ -83,9 +85,10 @@ export function MeMenuItems({ lang, name }: { lang: Lang; name: string }) {
   );
 }
 
-function Row({ href, onClick, children, aside, hrefLang }: { href?: string; onClick?: () => void; children: ReactNode; aside?: ReactNode; hrefLang?: string }) {
+function Row({ href, onClick, children, aside, hrefLang, icon }: { href?: string; onClick?: () => void; children: ReactNode; aside?: ReactNode; hrefLang?: string; icon?: ReactNode }) {
   const body = (
     <>
+      {icon}
       <span className="kd-h min-w-0 flex-1 kd-ell">{children}</span>
       {aside != null ? <span className="kd-s kd-num">{aside}</span> : null}
       <CaretRightIcon size={16} className="shrink-0 text-fg-3" aria-hidden="true" />
@@ -115,7 +118,7 @@ export function GuestHub({ lang, className }: { lang: Lang; className?: string }
     <nav aria-label={T.me} className={className}>
       <div className="flex flex-col">
         {/* The places the tab bar leaves to "Tôi" (owner, 2026-10-21): Đã lưu, Nghệ sĩ and Blog are tabs. */}
-        <Row href={inLang('/p', lang)}>{T.projects}</Row>
+        <Row href={inLang('/advertise', lang)} icon={AD_ICON}>{T.advertise}</Row>
         <Row href="/studio">{T.organisers}</Row>
         <Row href="/studio/new">{T.listEvent}</Row>
         <Row href={other} hrefLang={next} onClick={() => rememberLang(next)} aside={<LangAside lang={lang} />}>{T.language}</Row>
@@ -150,7 +153,7 @@ export function MeHub({ lang, className }: { lang: Lang; className?: string }) {
       <h2 className="kd-m mb-1 mt-6">{T.more}</h2>
       <div className="flex flex-col">
         {/* What the tab bar leaves to "Tôi" (owner, 2026-10-21); the workspaces above lead to Studio. */}
-        <Row href={inLang('/p', lang)}>{T.projects}</Row>
+        <Row href={adsHref(kd.session?.craft, lang)} icon={AD_ICON}>{T.advertise}</Row>
         <Row href="/studio/new">{T.listEvent}</Row>
         <Row href={other} hrefLang={next} onClick={() => rememberLang(next, true)} aside={<LangAside lang={lang} />}>{T.language}</Row>
         <Row href="/app/settings">{T.settings}</Row>

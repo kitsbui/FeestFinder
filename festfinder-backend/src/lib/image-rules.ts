@@ -7,7 +7,7 @@ import { L } from './i18n.ts';
  *   cover          an event's cover: 16:9, 1600×900 or larger (uploaded)
  *   logo           an event's or an organiser's logo
  *   avatar         a person's or an artist's photo
- *   profile_cover  the banner of an artist, an organiser or a project: landscape, 1200 wide or more
+ *   profile_cover  the banner of an artist or an organiser: landscape, 1200 wide or more
  *   moment         a photo on a profile
  *   recap          a photo a fan took at an event (uploaded)
  *   news           the picture of a headline on the news feed (a feed's, or an article's preview): 300 wide or more, landscape or square

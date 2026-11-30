@@ -1,5 +1,5 @@
-/** Which public pages a save of an event, an artist, an organiser, a project, a featured shelf or a blog post changes (kd/fresh.ts). */
-export type FreshKind = 'e' | 'a' | 'o' | 'p' | 's' | 'blog';
+/** Which public pages a save of an event, an artist, an organiser, a featured shelf or a blog post changes (kd/fresh.ts). */
+export type FreshKind = 'e' | 'a' | 'o' | 's' | 'blog';
 
 /**
  * The lists that show each kind's cover or photo, besides its own page (`[city]`, `[country]`: every
@@ -10,7 +10,6 @@ const LISTS: Record<FreshKind, string[]> = {
   e: ['/', '/(kd)/in/[city]', '/(kd)/from/[country]'],
   a: ['/a', '/a/radar'],
   o: [],
-  p: ['/p'],
   // A shelf has no page of its own: the home page draws it.
   s: ['/', '/(kd)/in/[city]', '/(kd)/from/[country]'],
   blog: ['/blog'],

@@ -1,7 +1,7 @@
 /**
  * After a save, the public pages it changed render again at once (app/kd-fresh/route.ts): the
  * page cache (revalidate: 60) would otherwise show the owner their old cover for a minute or more.
- * Called from the screens that edit an event, an artist, an organiser or a project; it never
+ * Called from the screens that edit an event, an artist or an organiser; it never
  * fails a save.
  */
 import type { FreshKind } from './fresh-paths';

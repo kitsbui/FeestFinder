@@ -4,7 +4,7 @@
  * and answers, structured data); the personal and interactive parts hydrate on top.
  */
 import { KdLink as Link, inLang } from '../../link';
-import { BroadcastIcon, CalendarBlankIcon, HandshakeIcon, IdentificationBadgeIcon, MapPinIcon, SealCheckIcon, ArrowUpRightIcon, TicketIcon } from '@phosphor-icons/react/ssr';
+import { BroadcastIcon, CalendarBlankIcon, IdentificationBadgeIcon, MapPinIcon, SealCheckIcon, ArrowUpRightIcon, TicketIcon } from '@phosphor-icons/react/ssr';
 import { ViewTransition, type ReactNode } from 'react';
 import { api, jsonLdHtml, type EventSeo, type Lang } from '@/lib/api';
 import { fill, pick, tx } from '../../copy';
@@ -22,7 +22,7 @@ import { EventCard } from '../card';
 import { WebFooter, WebNav } from '../chrome';
 import { Crumbs } from '../crumbs';
 import { WEB } from '../copy';
-import { CommunityLine, CopyAddress, Countdown, FollowOrg, ReportLink, SaveWithCount, ShareButton } from './actions';
+import { CommunityLine, CopyAddress, Countdown, FollowOrg, PromoteLink, ReportLink, SaveWithCount, ShareButton } from './actions';
 import { EventExtras } from './extras';
 import { EventMore } from './more';
 import { EventClientProvider } from './context';
@@ -142,6 +142,7 @@ export async function EventPage({ ev, seo, lang }: { ev: EventDetail; seo: Event
                         tickets, and a free night says so in its price fact. One primary action in sight. */}
                     <SaveWithCount lang={lang} />
                     <ShareButton lang={lang} />
+                    <PromoteLink lang={lang} />
                   </div>
                   <div className="border-t border-line-1">
                     {ev.origin === 'radar' ? (
@@ -160,12 +161,6 @@ export async function EventPage({ ev, seo, lang }: { ev: EventDetail; seo: Event
                           {org.verified ? <SealCheckIcon size={16} weight="fill" className="shrink-0 text-info" role="img" aria-label={T.verifiedOrg} /> : null}
                         </Link>
                         <FollowOrg lang={lang} />
-                      </div>
-                    ) : null}
-                    {ev.sponsors?.length ? (
-                      <div className="kd-lrow min-h-13">
-                        <HandshakeIcon size={18} className="text-fg-3" aria-hidden="true" />
-                        <span className="kd-t flex-1 text-fg-1"><span className="text-fg-3">{T.sponsoredBy} </span>{ev.sponsors.map((x) => x.name).join(', ')}</span>
                       </div>
                     ) : null}
                   </div>
@@ -245,6 +240,7 @@ export async function EventPage({ ev, seo, lang }: { ev: EventDetail; seo: Event
                   {/* The name is the heading; the address and "Chỉ đường" under it say what it is. No label above it. */}
                   <h2 id="venue-h" className="kd-d2">{ev.venue.name}</h2>
                   {address ? <p className="kd-t">{address}</p> : null}
+                  {ev.entryNote ? <p className="kd-t"><span className="text-fg-3">{T.entryNote}: </span>{ev.entryNote}</p> : null}
                   <div className="mt-1 flex flex-wrap gap-2">
                     <a className={buttonClass({})} href={mapsHref} target="_blank" rel="noopener">{T.directions}<ArrowUpRightIcon size={16} aria-hidden="true" /></a>
                     <RideButton lang={lang} size="md" tone="default" fromLink />

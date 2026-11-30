@@ -2,9 +2,9 @@
 /**
  * The public site's frame (design v2 phase 1, artboard 03 of the design review): one frame for
  * every public page, the same addresses.
- * - One set of places on both (owner, 2026-10-21): Sự kiện, Nghệ sĩ, Blog, Đã lưu, Tôi, in that order
- *   and with the same icons (PLACES). The map is a view of Sự kiện; Dự án and Nhà tổ chức are in
- *   "Tôi", the search sheet and the footer.
+ * - One set of places on both (owner, 2026-10-21): Sự kiện, Bản đồ, Blog, Đã lưu, Tôi, in that order
+ *   and with the same icons (PLACES). The map is its own page, /map (owner, 2026-11-30); artists
+ *   (/a), Dự án and Nhà tổ chức are in the search sheet and the footer, and "Tôi".
  * - A computer: one bar with the logo, the places, the search field (⌘K or Ctrl+K; an icon below
  *   1200px), the two flags (Vietnamese, English), "Đăng sự kiện" (straight to the wizard) and "Tôi",
  *   the account menu (web/me.tsx).
@@ -26,7 +26,7 @@ import { buttonClass, IconButton } from '../ui/actions';
 import { Menu } from '../ui/menu';
 import { Avatar } from '../ui/parts';
 import { Input } from '../ui/forms';
-import { countVisit } from '../ui/install-gate';
+import { installButtonShows } from '../ui/install-gate';
 import { Logo } from '../ui/logo';
 import { SkipLink } from '../ui/skip-link';
 import { TabBar } from '../ui/tabbar';
@@ -36,8 +36,9 @@ import { LANG_KEY, rememberLang, useHere } from './lang';
 /** Loads after the page: the frame hiding on scroll and full screen on a phone (ui/immersive.tsx). */
 const Immersive = dynamic(() => import('../ui/immersive').then((m) => m.Immersive), { ssr: false });
 
-/** Loads only on a page where the strip shows (growth plan card F, ui/install-gate.ts): no page carries the install code at boot. */
-const InstallBar = dynamic(() => import('../ui/install').then((m) => m.InstallBar), { ssr: false });
+/** Loads after the page: the install button only where it shows (ui/install-gate.ts), the bell only once someone is signed in (ui/bell.tsx). */
+const InstallButton = dynamic(() => import('../ui/install-button').then((m) => m.InstallButton), { ssr: false });
+const Bell = dynamic(() => import('../ui/bell').then((m) => m.Bell), { ssr: false });
 
 /** The account menu's items (web/me.tsx): loaded once someone is signed in, never for a visitor. */
 type MeItems = ComponentType<{ lang: Lang; name: string }>;
@@ -49,7 +50,7 @@ const LangSwitch = dynamic(() => import('./lang-switch').then((m) => m.LangSwitc
 const SearchSheet = dynamic(() => import('./search-sheet'), { ssr: false });
 
 /** Which place the page is: it marks the nav link and the tab. */
-export type WebSection = 'list' | 'artists' | 'projects' | 'blog' | 'saved' | 'me' | 'none';
+export type WebSection = 'list' | 'map' | 'artists' | 'blog' | 'saved' | 'me' | 'none';
 
 /** Where a style leads: every upcoming event of it (the list), the same events its count counts. Only music styles: price is a filter, not a style. */
 export const styleHref = (k: string, lang: Lang = 'vi') => inLang(`/?style=${k}`, lang);
@@ -72,9 +73,9 @@ export function WebNav({ lang, current = 'none' }: { lang: Lang; current?: WebSe
   useEffect(() => {
     if (user && !MeMenuItems) void import('./me').then((m) => setMeMenuItems(() => m.MeMenuItems));
   }, [user, MeMenuItems]);
-  // Whether the install strip shows on this page: counted once per page, its code loaded only then.
-  const [strip, setStrip] = useState(false);
-  useEffect(() => { if (countVisit()) setStrip(true); }, []);
+  // Whether the install button shows on this page (a phone, not installed, not put away this week): its code loads only then.
+  const [install, setInstall] = useState(false);
+  useEffect(() => { if (installButtonShows()) setInstall(true); }, []);
 
   // ⌘K / Ctrl+K: the bar's field when it is there, else the search sheet.
   useEffect(() => {
@@ -111,7 +112,7 @@ export function WebNav({ lang, current = 'none' }: { lang: Lang; current?: WebSe
             </IconButton>
             {/* On a phone too (persona review, 2026-11-07): a newcomer reading English finds Vietnamese at the top. */}
             <LangSwitch lang={lang} />
-            {/* Straight to the wizard (owner, 2026-10-17); a project starts from /p. Outlined: the page's own action is the one primary on the screen.
+            {/* Straight to the wizard (owner, 2026-10-17). Outlined: the page's own action is the one primary on the screen.
                 On a phone it lives in "Tôi" and the footer (owner, 2026-10-18): the top is the newcomer's. */}
             <Link className={buttonClass({ size: 'sm' }, 'hidden desk:inline-flex')} href="/studio/new" onClick={track('post', 'nav')}>{T.listEvent}</Link>
             {user ? (
@@ -137,9 +138,10 @@ export function WebNav({ lang, current = 'none' }: { lang: Lang; current?: WebSe
         </div>
       </header>
       <Immersive />
-      {strip ? <InstallBar lang={lang} /> : null}
       <WebTabs lang={lang} current={current} />
-      {search ? <SearchSheet lang={lang} onClose={() => setSearch(false)} /> : null}
+      {install ? <InstallButton lang={lang} /> : null}
+      {user ? <Bell lang={lang} /> : null}
+      {search ?<SearchSheet lang={lang} onClose={() => setSearch(false)} /> : null}
     </>
   );
 }
@@ -182,7 +184,7 @@ function NavSearch({ lang, field }: { lang: Lang; field: RefObject<HTMLInputElem
  */
 const PLACES = [
   { key: 'events', label: 'events', href: '/' },
-  { key: 'artists', label: 'artists', href: '/a' },
+  { key: 'map', label: 'map', href: '/map' },
   { key: 'blog', label: 'blog', href: '/blog' },
   { key: 'saved', label: 'saved', href: '/saved' },
   { key: 'me', label: 'me', href: '/profile' },
@@ -191,9 +193,9 @@ const PLACES = [
 /** A place's icon, drawn by CSS (kd.css .kd-pi): no script carries it. */
 const PlaceIcon = ({ k, size }: { k: string; size: number }) => <span className={`kd-pi kd-pi-${k}`} style={{ ['--pi' as string]: `${size}px` }} aria-hidden="true" />;
 
-/** Which place a page is (the map is a view of Sự kiện). */
+/** Which place a page is. The artist pages (/a) are in no place: they are reached from the search sheet and the footer. */
 const placeOf = (current: WebSection) =>
-  current === 'list' ? 'events' : current === 'artists' || current === 'blog' || current === 'saved' || current === 'me' ? current : '';
+  current === 'list' ? 'events' : current === 'map' || current === 'blog' || current === 'saved' || current === 'me' ? current : '';
 
 /** The phone's tab bar: below 900px, on every public page. The search is at the top. */
 function WebTabs({ lang, current }: { lang: Lang; current: WebSection }) {
@@ -244,8 +246,8 @@ export function WebFooter({ lang, otherLang }: { lang: Lang; otherLang?: { href:
       <div className="kd-wrap flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-6">
         <Logo lang={lang} height={18} />
         <nav aria-label={T.footerNav} className="-mx-2.5 flex flex-wrap items-center gap-0.5">
+          <a className="kd-nl" href={inLang('/a', lang)} onClick={foot('artists')}>{T.artists}</a>
           <a className="kd-nl" href="/studio" onClick={foot('organisers')}>{T.forOrganisers}</a>
-          <a className="kd-nl" href={inLang('/p', lang)} onClick={foot('projects')}>{T.projects}</a>
           <a className="kd-nl" href={inLang('/about', lang)} onClick={foot('about')}>{T.about}</a>
           <a className="kd-nl" href={inLang('/advertise', lang)} onClick={foot('advertise')}>{T.advertise}</a>
           {/* Opens the feedback sheet (kd/feedback/widget.tsx). */}

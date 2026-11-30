@@ -6,7 +6,7 @@ import { baseOf } from './frame.ts';
 
 /*
  * Images FeestFinder shows from a link: a person's or an artist's photo, an organiser's logo
- * and cover, a project's cover, the moments on a profile. Only an event's own media is
+ * and cover, the moments on a profile. Only an event's own media is
  * uploaded (routes/uploads.ts). Everything here is pure: services/remote-images.ts fetches.
  */
 

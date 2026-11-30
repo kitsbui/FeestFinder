@@ -39,8 +39,8 @@ test.describe('the app', () => {
       return res.headers().location;
     };
     expect(await to('/app?city=ha-noi')).toMatch(/\/\?city=ha-noi$/);
-    expect(await to('/app/list?style=techno')).toMatch(/\/\?view=map&style=techno$/);
-    expect(await to('/app/map')).toMatch(/\/\?view=map$/);
+    expect(await to('/app/list?style=techno')).toMatch(/\/map\?style=techno$/);
+    expect(await to('/app/map')).toMatch(/\/map$/);
     expect(await to('/app/saved?c=abc')).toMatch(/\/saved\?c=abc$/);
     expect(await to('/app/profile')).toMatch(/\/profile$/);
     expect(await to('/app/e/ravo?ride=1')).toMatch(/\/e\/ravo\?ride=1$/);
@@ -51,19 +51,19 @@ test.describe('the app', () => {
     test.use({ serviceWorkers: 'allow' });
   test('the installed app opens on the home page, asking nothing (owner, 2026-11-06)', async ({ page }) => {
     const problems = await open(page, '/?source=app');
-    await expect(page.getByRole('region', { name: 'Bản đồ sự kiện' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Theo ngày' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).active?.scriptURL)).toMatch(/\/sw\.js$/);
     expect(problems).toEqual([]);
   });  });
 
 
-  test('from the list to the seller: "Mua vé" goes through /go and leaves for the seller, FeestFinder sells no tickets', async ({ page }) => {
+  test('from the map’s pin to the seller: "Mua vé" goes through /go and leaves for the seller, FeestFinder sells no tickets', async ({ page }) => {
     await returning(page);
     await signInWith(page, ATTENDEE);
-    const problems = await open(page, '/');
+    const problems = await open(page, '/map');
     await inFrame(page);
-    // The night's pin on the home page's map opens its card, and the card the event.
+    // The night's pin on the map page opens its card, and the card the event.
     const map = page.getByRole('region', { name: 'Bản đồ sự kiện' });
     await map.getByRole('button', { name: /Ravolution Music Festival/ }).click();
     await map.getByRole('link', { name: 'Xem chi tiết' }).click();

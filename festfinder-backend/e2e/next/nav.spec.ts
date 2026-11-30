@@ -4,8 +4,8 @@ import { ACCOUNTS, ROUTES } from './routes.ts';
 
 /*
  * One frame for the public site (design v2 phase 1, artboard 03 of the design review): on a
- * computer one bar with four places, the search and "Đăng sự kiện"; on a phone the tab bar on every
- * public screen; Dự án, Vé and Đã lưu at most two taps from anywhere; every logo a link home; the
+ * computer one bar with five places, the search and "Đăng sự kiện"; on a phone the tab bar on every
+ * public screen; Đã lưu and Tôi at most two taps from anywhere; every logo a link home; the
  * breadcrumbs of a detail page without the EDM level.
  */
 
@@ -18,17 +18,17 @@ async function open(page: Page, path: string) {
 
 test('a computer: the tab bar\'s places on top (owner, 2026-10-21), the search, the languages, "Đăng sự kiện"; no styles menu', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const problems = await open(page, '/a');
+  const problems = await open(page, '/map');
   const nav = page.getByRole('navigation', { name: 'Chính' });
   // The same places, order and icons as the phone's tab bar; "Tôi" is the account menu at the end.
-  await expect(nav.getByRole('link')).toHaveText(['Sự kiện', 'Nghệ sĩ', 'Blog', 'Đã lưu']);
-  await expect(nav.getByRole('link', { name: 'Nghệ sĩ' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link')).toHaveText(['Sự kiện', 'Bản đồ', 'Blog', 'Đã lưu']);
+  await expect(nav.getByRole('link', { name: 'Bản đồ' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('banner').getByRole('button', { name: 'Dòng nhạc' })).toHaveCount(0);
   await expect(page.getByRole('banner').getByRole('link', { name: 'Đăng sự kiện' })).toHaveAttribute('href', '/studio/new');
   // The language switch is two flags, the page's own ringed (owner, 2026-10-20).
   const flags = page.getByRole('banner').getByRole('group', { name: 'Ngôn ngữ' });
   await expect(flags.getByRole('link', { name: 'Tiếng Việt' })).toHaveAttribute('aria-current', 'true');
-  await expect(flags.getByRole('link', { name: 'English' })).toHaveAttribute('href', '/a?setlang=en');
+  await expect(flags.getByRole('link', { name: 'English' })).toHaveAttribute('href', '/map?setlang=en');
   // No tab bar on a computer (its "Tôi" tab is the account menu here).
   await expect(page.getByRole('navigation', { name: 'Chính' }).getByRole('link', { name: 'Tôi' })).toBeHidden();
   // Between 900 and 1200px the field is an icon that opens the search sheet; ⌘K / Ctrl+K opens it too.
@@ -46,7 +46,7 @@ test('a phone: the five places in the tab bar on every public screen; the bar on
   for (const path of ROUTES.visitor.filter((p) => p !== '/kit')) {
     await open(page, path);
     const tabs = page.getByRole('navigation', { name: 'Chính' });
-    for (const name of ['Sự kiện', 'Nghệ sĩ', 'Blog', 'Đã lưu', 'Tôi']) {
+    for (const name of ['Sự kiện', 'Bản đồ', 'Blog', 'Đã lưu', 'Tôi']) {
       if (!(await tabs.getByText(name, { exact: true }).isVisible())) missing.push(`${path}: ${name}`);
     }
     // Search left the tab bar for the top (design v2 phase 12, owner 2026-10-18).
@@ -58,15 +58,11 @@ test('a phone: the five places in the tab bar on every public screen; the bar on
   expect(missing, missing.join('\n')).toEqual([]);
 });
 
-test('Dự án, Vé and Đã lưu are at most two taps from any page on a phone', async ({ page }) => {
+test('Đã lưu and Tôi are at most two taps from any page on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signInWith(page, ACCOUNTS.fan);
-  // Dự án: the search on top, then Dự án.
   await open(page, '/e/ravo');
   const tabs = page.getByRole('navigation', { name: 'Chính' });
-  await page.getByRole('banner').getByRole('button', { name: 'Tìm kiếm' }).click();
-  await page.getByRole('dialog', { name: 'Tìm kiếm' }).getByRole('link', { name: 'Dự án' }).click();
-  await expect(page).toHaveURL(/\/p$/);
   // Đã lưu: one tap.
   await tabs.getByRole('link', { name: 'Đã lưu' }).click();
   await expect(page).toHaveURL(/\/saved$/);
@@ -76,8 +72,6 @@ test('Dự án, Vé and Đã lưu are at most two taps from any page on a phone'
   await expect(page).toHaveURL(/\/profile$/);
   const hub = page.getByRole('navigation', { name: 'Tôi' });
   await expect(hub.getByRole('link', { name: /^Vé của tôi/ })).toHaveCount(0);
-  // Đã lưu is a tab (owner, 2026-10-21); the hub keeps what the tab bar leaves, Dự án first.
-  await expect(hub.getByRole('link', { name: /^Dự án$/ })).toHaveAttribute('href', '/p');
   // The hub holds the workspaces, the language and signing out too.
   await expect(hub.getByRole('link', { name: /^Người tham dự/ })).toBeVisible();
   await expect(hub.getByRole('link', { name: /^Ngôn ngữ/ })).toHaveAttribute('href', '/profile?setlang=en');
@@ -149,10 +143,12 @@ test('a link prefetches its page once someone reaches for it; only the five plac
   // with and without their query; nothing else, not one card.
   await expect.poll(() => prefetched).toContain('/blog?lang=en');
   await settled();
-  expect(prefetched.filter((p) => !['/a', '/blog', '/saved', '/profile'].includes(pathOf(p)))).toEqual([]);
+  expect(prefetched.filter((p) => !['/map', '/blog', '/saved', '/profile'].includes(pathOf(p)))).toEqual([]);
 
-  // A pointer over a night in a day's sheet (a phone's calendar): that one page, once (and its path
+  // A pointer over a night in a day's sheet (a phone's calendar on /map): that one page, once (and its path
   // without the query, as Next does).
+  await page.goto('/map?lang=en');
+  await page.locator('html[data-kd-session]').waitFor({ state: 'attached' });
   await page.locator('section[aria-labelledby="cal-h"] td button').first().tap();
   const first = page.getByRole('dialog').getByRole('link').first();
   const href = (await first.getAttribute('href'))!;

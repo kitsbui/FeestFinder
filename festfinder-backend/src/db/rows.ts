@@ -688,6 +688,7 @@ export interface Rows {
     auto_translated: string[];
     ticket_links: unknown;
     dress_code: string | null;
+    entry_note: string | null;
   };
   feedback: {
     id: string;

@@ -6,7 +6,7 @@ import { emailUser } from './people.ts';
 import { multipart } from './files.ts';
 import { many, one } from '../src/db/index.ts';
 import { IMG_SHAPES, IMG_WIDTHS, imgHeight, imgKey, isImgBox, linkOfKey, upstreamFor } from '../src/lib/remote-image.ts';
-import { fakeImageFull, KNOWN_IMAGE_SQL, PICTURE_COLUMNS, UNSERVED_PICTURE_COLUMNS, type ImageFetcher } from '../src/services/remote-images.ts';
+import { fakeImageFull, KNOWN_IMAGE_SQL, PICTURE_COLUMNS, RETIRED_PICTURE_TABLES, UNSERVED_PICTURE_COLUMNS, type ImageFetcher } from '../src/services/remote-images.ts';
 import { MemoryStorage } from '../src/services/storage.ts';
 import { IMG_MISSES } from '../src/routes/images.ts';
 import { vnDate } from '../src/lib/time.ts';
@@ -212,7 +212,7 @@ describe('GET /img', () => {
     const rows = await many<{ table: string; args: string[] }>(env.ctx.db,
       `select c.relname as table, string_to_array(encode(t.tgargs, 'escape'), E'\\\\000') as args
          from pg_trigger t join pg_class c on c.oid = t.tgrelid where t.tgname = 'img_takedown'`);
-    const found = new Map(rows.map((r) => [r.table, r.args.slice(0, 4)]));
+    const found = new Map(rows.filter((r) => !RETIRED_PICTURE_TABLES.includes(r.table)).map((r) => [r.table, r.args.slice(0, 4)]));
     for (const t of PICTURE_COLUMNS) {
       assert.deepEqual(found.get(t.table), [t.columns.join(','), (t.lists ?? []).join(','), t.shown ?? '', t.body ? 'body' : ''], t.table);
     }
@@ -290,7 +290,7 @@ describe('GET /img', () => {
       `select table_name, column_name from information_schema.columns
         where table_schema = 'public' and (column_name ~ '(cover|image|logo|photo|thumbnail)_urls?$' or column_name ~ 'images$')`);
     const known = new Set(PICTURE_COLUMNS.flatMap((t) => [...t.columns, ...(t.lists ?? [])].map((c) => `${t.table}.${c}`)));
-    const missing = cols.map((c) => `${c.table_name}.${c.column_name}`).filter((c) => !known.has(c) && !UNSERVED_PICTURE_COLUMNS.includes(c));
+    const missing = cols.filter((c) => !RETIRED_PICTURE_TABLES.includes(c.table_name)).map((c) => `${c.table_name}.${c.column_name}`).filter((c) => !known.has(c) && !UNSERVED_PICTURE_COLUMNS.includes(c));
     assert.deepEqual(missing, [], 'add these to PICTURE_COLUMNS (services/remote-images.ts)');
     assert.ok(cols.length >= 15, 'the query found the picture columns');
   });

@@ -39,14 +39,14 @@ export type SitemapPage = { path: string; lastmod?: string; priority: number; la
 /**
  * Every public page worth a search result: the home page, events (upcoming, and the last six
  * months' for their recaps and next editions), organisers and artists with a show to come, public
- * collections with something still on, projects and the blog, the artist directory pages that list
+ * collections with something still on, the blog, the artist directory pages that list
  * enough artists, and the about page. The web's /sitemap.xml (festfinder-web/src/app/sitemap.ts)
  * and the API's own read this one list.
  */
 export async function sitemapPages(ctx: Ctx): Promise<SitemapPage[]> {
   const now = ctx.clock.now();
   const since = new Date(now.getTime() - 183 * 86400_000);
-  const [events, orgs, artists, collections, projects, posts, directories] = await Promise.all([
+  const [events, orgs, artists, collections, posts, directories] = await Promise.all([
     many<Stamped>(ctx.db,
       `select slug, updated_at from events where status in ('live', 'cancelled') and not held_for_reports and published_at is not null and ends_at >= $1
         order by starts_at limit 20000`, [since]),
@@ -62,8 +62,6 @@ export async function sitemapPages(ctx: Ctx): Promise<SitemapPage[]> {
       `select c.slug, greatest(c.updated_at, max(e.updated_at)) as updated_at
          from collections c join collection_items i on i.collection_id = c.id join events e on e.id = i.event_id
         where c.is_public and ${PUBLIC_EVENT} and e.ends_at >= $1 group by c.slug, c.updated_at limit 5000`, [now]),
-    // Projects open to backers, and the ones that became events.
-    many<Stamped>(ctx.db, `select slug, updated_at from projects where status in ('open', 'realized') order by published_at desc limit 5000`),
     // Published blog posts: two pages when written in both languages, else one (services/seo/blog.ts).
     many<Stamped & { both: boolean }>(ctx.db,
       `select slug, updated_at, (title->>'en' <> '' and title->>'vi' <> '' and body->>'en' <> '' and body->>'vi' <> '') as both
@@ -75,12 +73,12 @@ export async function sitemapPages(ctx: Ctx): Promise<SitemapPage[]> {
     rows.map((r) => ({ path: `${prefix}${r.slug}`, lastmod: day(r.updated_at), priority, langs: 'every' }));
   return [
     { path: '/', lastmod: day(now), priority: 1, langs: 'every' },
+    // The map of every coming night (the home page's dashboard moved here, 2026-11-30).
+    { path: '/map', lastmod: day(now), priority: 0.9, langs: 'every' },
     ...every('/e/', events, 0.9),
     ...every('/o/', orgs, 0.6),
     ...every('/a/', artists, 0.6),
     ...every('/c/', collections, 0.5),
-    ...every('/p/', projects, 0.5),
-    ...(projects.length ? [{ path: '/p', lastmod: day(projects[0].updated_at), priority: 0.5, langs: 'every' as const }] : []),
     ...posts.map((x): SitemapPage => ({ path: `/blog/${x.slug}`, lastmod: day(x.updated_at), priority: x.both ? 0.6 : 0.5, langs: x.both ? 'pair' : 'one' })),
     ...(posts.length ? [{ path: '/blog', lastmod: day(posts[0].updated_at), priority: 0.5, langs: 'pair' as const }] : []),
     ...directories.map((path): SitemapPage => ({ path, lastmod: day(now), priority: 0.5, langs: 'every' })),

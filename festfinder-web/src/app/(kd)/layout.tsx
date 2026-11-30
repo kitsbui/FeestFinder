@@ -39,7 +39,7 @@ export const viewport: Viewport = {
 
 export default function KdLayout({ children }: { children: ReactNode }) {
   return (
-    // Inline scripts mark <html> before React arrives (PAGE_LANG its lang, the home page data-asked), on purpose: not a mismatch to warn about.
+    // Inline scripts mark <html> before React arrives (PAGE_LANG its lang), on purpose: not a mismatch to warn about.
     <html lang="vi" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: PAGE_LANG }} />

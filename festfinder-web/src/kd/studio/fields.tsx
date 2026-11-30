@@ -10,7 +10,7 @@ import { FieldLabel, Input, TextArea } from '../ui/forms';
 import { Status } from '../ui/parts';
 import { STUDIO } from './copy';
 import { FrameButton, FramedThumb } from '../ui/frame-editor';
-import { type Venue } from './wizard-model';
+import { type Venue, type VenuePick } from './wizard-model';
 
 /** A listing sent back can be appealed once, within its window. */
 export function Appeal({ lang, eventId }: { lang: Lang; eventId: string }) {
@@ -54,14 +54,16 @@ export function Lineup({ lang, value, onChange }: { lang: Lang; value: string[];
 }
 
 export function VenueField({ lang, venues, recent, value, onChange }: {
-  lang: Lang; venues: Venue[]; recent: string[]; value: { id: string | null; name: string }; onChange: (v: { id: string | null; name: string }) => void;
+  lang: Lang; venues: Venue[]; recent: string[]; value: { id: string | null; name: string }; onChange: (v: VenuePick) => void;
 }) {
   const T = pick(STUDIO, lang);
   const [focus, setFocus] = useState(false);
   const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
   const q = norm(value.name.trim());
   const hits = q && !value.id ? venues.filter((v) => norm(`${v.name} ${v.address ?? ''} ${v.area ?? ''}`).includes(q)).slice(0, 6) : [];
-  const pick_ = (name: string) => { const v = venues.find((x) => x.name === name); onChange({ id: v?.id ?? null, name }); };
+  /** A venue from the list brings its city, address and pin with it. */
+  const fromVenue = (v: Venue): VenuePick => ({ id: v.id, name: v.name, city: v.city, address: v.address, lat: v.lat, lng: v.lng });
+  const pick_ = (name: string) => { const v = venues.find((x) => x.name === name); onChange(v ? fromVenue(v) : { id: null, name }); };
   return (
     <div className="flex flex-col gap-2">
       <FieldLabel htmlFor="evVenue">{T.fVenue}</FieldLabel>
@@ -84,7 +86,7 @@ export function VenueField({ lang, venues, recent, value, onChange }: {
           <ul id="evVenueList" role="listbox" className="kd-menu absolute inset-x-0 top-full z-30 mt-1.5 flex flex-col p-1.5">
             {hits.map((v) => (
               <li key={v.id} role="option" aria-selected={false}>
-                <button type="button" className="kd-mi w-full text-left" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange({ id: v.id, name: v.name }); setFocus(false); }}>
+                <button type="button" className="kd-mi w-full text-left" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(fromVenue(v)); setFocus(false); }}>
                   <span className="flex min-w-0 flex-col"><span className="kd-hs kd-ell">{v.name}</span><span className="kd-s kd-ell">{[v.address, v.area].filter(Boolean).join(' · ')}</span></span>
                 </button>
               </li>

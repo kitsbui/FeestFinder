@@ -29,7 +29,11 @@ import { statusTone } from './head';
 import { Block, Page } from './parts';
 import { useStudio } from './root';
 import { Appeal, Lineup, Upload, VenueField } from './fields';
-import type { Venue } from './wizard-model';
+import { cityAtPoint, type City, type Venue } from './wizard-model';
+import dynamic from 'next/dynamic';
+
+/** The venue's pin on a map (Studio), loaded only when the map is near the screen. */
+const PinMap = dynamic(() => import('./pin-map').then((m) => m.PinMap), { ssr: false });
 
 const STYLES = Object.keys(STYLE_LABEL);
 const STYLE_MAX = 5;
@@ -42,8 +46,8 @@ const REVIEWED_SECTIONS = new Set(['basics', 'when', 'where', 'tickets', 'media'
 interface Listing {
   id: string; slug: string; status: string; statusLabel: Pair; reviewPending?: { at: string; fields: string[] } | null; title: string; styles: string[]; eventType: string | null; description: Pair | null;
   city: string; currency: string; logoUrl: string | null; coverUrl: string | null;
-  startsOn: string | null; endsOn: string | null; startTime: string | null; endTime: string | null;
-  venue: { id: string | null; name: string | null; address: string | null; area: string | null };
+  startsOn: string | null; endsOn: string | null; startTime: string | null; endTime: string | null; entryNote?: string | null;
+  venue: { id: string | null; name: string | null; address: string | null; area: string | null; lat?: number | null; lng?: number | null };
   entryMode: 'free' | 'paid' | 'donation'; priceFrom: number; capacity: number | null; age: string | null; lineup: string[] | null;
   ticketUrl: string | null; ticketLinks?: { url: string; countries: string[] }[]; eventUrl: string | null; brandUrl: string | null; soldOut?: boolean; submittedAt: string | null;
   quality: { score: number; bandLabel: Pair; checks: { key: string; ok: boolean; points: number; label: Pair }[] };
@@ -52,7 +56,7 @@ interface Listing {
 interface Form {
   title: string; styles: string[]; eventType: string; age: string; descVi: string; descEn: string;
   multiDay: boolean; startsOn: string; endsOn: string; startTime: string; endTime: string;
-  venueId: string | null; venueName: string; city: string; area: string; address: string;
+  venueId: string | null; venueName: string; city: string; area: string; address: string; entryNote: string; lat: number | null; lng: number | null;
   entryMode: 'free' | 'paid' | 'donation'; price: string; capacity: string; ticketUrl: string; soldOut: boolean; ticketLinks: TicketLinkRow[];
   lineup: string[]; logoUrl: string | null; coverUrl: string | null; eventUrl: string; brandUrl: string;
 }
@@ -65,7 +69,7 @@ function fromListing(d: Listing): Form {
     title: d.title === 'Untitled event' ? '' : d.title, styles: (d.styles ?? []).filter((k) => STYLE_LABEL[k]), eventType: d.eventType ?? '',
     age: AGES.includes(d.age ?? '') ? d.age! : 'All ages', descVi: d.description?.vi ?? '', descEn: d.description?.en ?? '',
     multiDay: !!(d.endsOn && d.startsOn && d.endsOn !== d.startsOn), startsOn: d.startsOn ?? '', endsOn: d.endsOn ?? '', startTime: d.startTime ?? '', endTime: d.endTime ?? '',
-    venueId: d.venue.id, venueName: d.venue.name ?? '', city: d.city, area: d.venue.id ? '' : d.venue.area ?? '', address: d.venue.id ? '' : d.venue.address ?? '',
+    venueId: d.venue.id, venueName: d.venue.name ?? '', city: d.city, area: d.venue.id ? '' : d.venue.area ?? '', address: d.venue.address ?? '', entryNote: d.entryNote ?? '', lat: d.venue.lat ?? null, lng: d.venue.lng ?? null,
     entryMode: d.entryMode, price: d.priceFrom ? String(d.priceFrom) : '', capacity: d.capacity ? String(d.capacity) : '', ticketUrl: d.ticketUrl ?? '',
     soldOut: !!d.soldOut, ticketLinks: toRows(d.ticketLinks),
     lineup: d.lineup ?? [], logoUrl: d.logoUrl, coverUrl: d.coverUrl, eventUrl: d.eventUrl ?? '', brandUrl: d.brandUrl ?? '',
@@ -81,7 +85,8 @@ function payload(f: Form) {
     startsOn: f.startsOn || null, endsOn: f.startsOn ? (f.multiDay && f.endsOn ? f.endsOn : f.startsOn) : null,
     startTime: f.startTime || null, endTime: f.endTime || null,
     venueId: f.venueId, venueName: f.venueName.trim() || null,
-    ...(f.venueId ? {} : { city: f.city, area: f.area.trim() || null, address: f.address.trim() || null }),
+    city: f.city, address: f.address.trim() || null, entryNote: f.entryNote.trim() || null, lat: f.lat, lng: f.lng,
+    ...(f.venueId ? {} : { area: f.area.trim() || null }),
     entryMode: f.entryMode,
     ...(f.entryMode !== 'paid' ? { priceFrom: 0 } : { priceFrom: int(f.price) }),
     soldOut: f.entryMode === 'paid' && f.soldOut,
@@ -114,6 +119,7 @@ export function EventEditor({ id }: { id: string }) {
   const [error, setError] = useState<unknown>(null);
   const [f, setF] = useState<Form | null>(null);
   const [venues, setVenues] = useState<Venue[]>([]);
+  const [cities, setCities] = useState<City[]>([]);
   const [save, setSave] = useState<{ state: 'idle' | 'saving' | 'saved' | 'error'; at?: string; error?: string }>({ state: 'idle' });
   const [busy, setBusy] = useState(false);
   const base = useRef('');
@@ -130,7 +136,16 @@ export function EventEditor({ id }: { id: string }) {
     } catch (e) { setError(e); }
   }, [id]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { FF.maybe(FF.get('/venues?limit=200'), { items: [] }).then((v: { items: Venue[] }) => setVenues(v.items)); }, []);
+  useEffect(() => {
+    void Promise.all([
+      FF.maybe(FF.get('/meta/discovery'), { cities: [] }),
+      FF.maybe(FF.get('/venues?limit=200'), { items: [] }),
+    ]).then(([meta, v]: [{ cities: City[] }, { items: Venue[] }]) => {
+      setCities(meta.cities);
+      // Venues in a city FeestFinder does not list yet (Phuket) are not offered.
+      setVenues(v.items.filter((x) => meta.cities.some((c) => c.slug === x.city)));
+    });
+  }, []);
 
   const body = useMemo(() => (f ? payload(f) : null), [f]);
   const changed = useMemo(() => {
@@ -139,7 +154,8 @@ export function EventEditor({ id }: { id: string }) {
     return Object.keys(body).filter((k) => JSON.stringify((body as Record<string, unknown>)[k]) !== JSON.stringify(was[k]));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- base moves with save()
   }, [body, save]);
-  const currency = opts?.cities.find((c) => c.value === (f?.venueId ? d?.city : f?.city))?.currency ?? d?.currency ?? 'VND';
+  const currency = opts?.cities.find((c) => c.value === f?.city)?.currency ?? d?.currency ?? 'VND';
+  const city = cities.find((c) => c.slug === f?.city);
   const dirty = changed.length > 0;
   const readOnly = !!d && ['removed', 'cancelled'].includes(d.status);
   const draftLike = !!d && ['draft', 'rejected'].includes(d.status);
@@ -169,7 +185,7 @@ export function EventEditor({ id }: { id: string }) {
       let out: Listing = d;
       if (changed.length) {
         const diff = Object.fromEntries(changed.map((k) => [k, (body as Record<string, unknown>)[k]]));
-        // A venue picked from the list says the city; a typed one carries its own.
+        // A picked venue's id and name go together, as does a typed name with no id.
         if ('venueId' in diff || 'venueName' in diff) Object.assign(diff, { venueId: body.venueId, venueName: body.venueName });
         const res = await FF.patch('/organizer/events/' + d.id, diff);
         if (!quiet && res.message) kd.toast(FF.text(res.message, lang));
@@ -330,23 +346,24 @@ export function EventEditor({ id }: { id: string }) {
           </Block>
 
           <Block title={T.sWhere} aside={tag('where')}>
-            <VenueField lang={lang} venues={venues} recent={recent} value={{ id: f.venueId, name: f.venueName }} onChange={(v) => set({ venueId: v.id, venueName: v.name })} />
-            {!f.venueId ? (
-              <div className={grid}>
-                {field('edCity', T.fCity, (
-                  <Select id="edCity" value={f.city} onChange={(e) => set({ city: e.target.value })}>
-                    {(opts?.cities ?? []).map((c) => <option key={c.value} value={c.value}>{tx(c.label, lang)}</option>)}
-                  </Select>
-                ))}
-                {field('edArea', T.fArea, (
-                  <>
-                    <Input id="edArea" list="edAreas" maxLength={60} value={f.area} onChange={(e) => set({ area: e.target.value })} />
-                    <datalist id="edAreas">{(opts?.areaGroups ?? []).flatMap((g) => g.areas).map((a) => <option key={a} value={a} />)}</datalist>
-                  </>
-                ))}
-                {field('edAddr', T.fAddress, <Input id="edAddr" maxLength={240} value={f.address} onChange={(e) => set({ address: e.target.value })} />)}
-              </div>
-            ) : null}
+            <VenueField lang={lang} venues={venues} recent={recent} value={{ id: f.venueId, name: f.venueName }} onChange={(v) => set({ venueId: v.id, venueName: v.name, ...(v.id ? { city: v.city ?? f.city, address: v.address ?? '', lat: v.lat ?? null, lng: v.lng ?? null } : {}) })} />
+            <div className={grid}>
+              {field('edCity', T.fCity, (
+                <Select id="edCity" value={f.city} onChange={(e) => set({ city: e.target.value, ...(f.lat !== null && f.lng !== null && cityAtPoint(cities, f.lat, f.lng)?.slug !== e.target.value ? { lat: null, lng: null } : {}) })}>
+                  {(opts?.cities ?? []).map((c) => <option key={c.value} value={c.value}>{tx(c.label, lang)}</option>)}
+                </Select>
+              ))}
+              {!f.venueId ? field('edArea', T.fArea, (
+                <>
+                  <Input id="edArea" list="edAreas" maxLength={60} value={f.area} onChange={(e) => set({ area: e.target.value })} />
+                  <datalist id="edAreas">{(opts?.areaGroups ?? []).flatMap((g) => g.areas).map((a) => <option key={a} value={a} />)}</datalist>
+                </>
+              )) : null}
+              {field('edAddr', T.fAddress, <Input id="edAddr" maxLength={240} value={f.address} onChange={(e) => set({ address: e.target.value })} />)}
+              {field('edEntryNote', T.fEntryNote, <Input id="edEntryNote" maxLength={200} placeholder={T.fEntryNotePh} value={f.entryNote} onChange={(e) => set({ entryNote: e.target.value })} />)}
+            </div>
+            <span className="kd-flabel">{T.fPin}</span>
+            <PinMap lang={lang} cities={cities} city={city} pin={f.lat !== null && f.lng !== null ? { lat: f.lat, lng: f.lng } : null} onPick={(p) => set({ lat: p.lat, lng: p.lng, city: p.city })} />
           </Block>
 
           <Block title={T.sTickets} aside={tag('tickets')}>

@@ -193,8 +193,12 @@ describe('event pages for search engines and AI assistants', () => {
     assert.equal(at('/o/ravoent')?.langs, 'every');
     assert.equal(at('/about')?.langs, 'every');
     assert.equal(at('/list'), undefined);
+    // The map is a page of its own (not the home's highlight): in both languages, with its own lastmod.
+    assert.deepEqual(at('/map'), { path: '/map', lastmod: at('/')!.lastmod, priority: 0.9, langs: 'every' });
     // Every page the XML lists, the web lists too: one inventory.
     const map = (await env.as().get('/sitemap.xml')).body as string;
+    assert.match(map, /<loc>http:\/\/test\.local\/map<\/loc>/);
+    assert.match(map, /<loc>http:\/\/test\.local\/map\?lang=en<\/loc>/);
     const locs = [...map.matchAll(/<loc>http:\/\/test\.local([^<?]*)<\/loc>/g)].map((m) => m[1]);
     assert.deepEqual([...new Set(locs)].sort(), [...new Set(pages.map((p) => p.path))].sort());
   });

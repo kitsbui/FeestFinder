@@ -5,7 +5,7 @@ import { many, one } from '../db/index.ts';
 import { notFound } from '../lib/errors.ts';
 import { GENRES, L } from '../lib/i18n.ts';
 import { searchNormalize } from '../lib/contact.ts';
-import { cityBySlug, cityLabel, countryByCode, countryCode, launchedCities, launchedCity, placesForClient } from '../lib/places.ts';
+import { cityAt, cityBySlug, cityLabel, countryByCode, countryCode, launchedCities, launchedCity, placesForClient } from '../lib/places.ts';
 import { artistLinks } from '../services/artists.ts';
 import { lineupPreviews } from '../services/mixes.ts';
 import { countEventMetric } from '../services/partners.ts';
@@ -23,7 +23,6 @@ import { SHARE_CHANNELS } from '../services/community.ts';
 import { eventExtras } from '../services/eventpage.ts';
 import { recordShareVisit } from './community.ts';
 import { badgesOf } from '../services/badges.ts';
-import { sponsorsOf } from '../services/projects.ts';
 import { momentsOf } from './moments.ts';
 import { organizerCounts } from '../services/follows.ts';
 import { FESTIVAL_BRANDS } from '../lib/festivals.ts';
@@ -347,7 +346,6 @@ export default async function catalogRoutes(app: FastifyInstance) {
       sources: await loadPublicSources(ctx.db, ev.id),
       artistLinks: await artistLinks(ctx.db, ev.id),
       previews: await lineupPreviews(ctx.db, ev.id),
-      sponsors: await sponsorsOf(ctx.db, ev.id),
       // Whether the AI local guide can answer in this language: it runs, or it wrote this guide before
       // (routes/event-actions.ts serves a kept guide while it is off).
       guide: ctx.guide.model !== 'none' || !!(await one(ctx.db, 'select 1 from ai_guides where event_id = $1 and lang = $2', [ev.id, req.lang])),
@@ -357,6 +355,7 @@ export default async function catalogRoutes(app: FastifyInstance) {
       // Feest Radar never reads an age, so its finds hold only the column's default: unknown, not "all ages".
       age: ev.origin === 'radar' && ev.age === 'All ages' ? null : ev.age,
       dressCode: ev.dress_code ?? null,
+      entryNote: ev.entry_note ?? null,
       capacity: ev.capacity,
       links: {
         event: ev.event_url ?? `${ctx.config.publicBaseUrl.replace(/\/$/, '')}/e/${ev.slug}`,
@@ -446,10 +445,12 @@ export default async function catalogRoutes(app: FastifyInstance) {
     // The organiser wizard takes the whole verified list for its autocomplete.
     const { q, limit: max } = parse(z.object({ q: z.string().max(100).optional(), limit: limit(200, 5) }), req.query);
     // Only venues the team has verified are offered; anything else is typed as a new venue and checked in review.
-    const rows = await many<any>(ctx.db, 'select id, name, address, area, lat, lng, verified from venues where verified order by name');
+    const rows = await many<any>(ctx.db, 'select id, name, address, area, city, lat, lng, verified from venues where verified order by name');
     const needle = q ? searchNormalize(q) : '';
     return {
+      // A venue's city is the one its pin is in (a venue saved before its pin was set keeps the stored city).
       items: rows
+        .map((v) => ({ ...v, city: cityAt(v.lat, v.lng) ?? v.city }))
         .filter((v) => !needle || searchNormalize(`${v.name} ${v.address} ${v.area}`).includes(needle))
         .slice(0, max),
     };

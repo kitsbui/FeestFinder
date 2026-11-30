@@ -1,6 +1,6 @@
 'use client';
 /**
- * Small parts the Console's screens share (users, partners, affiliate, brands, projects, feedback):
+ * Small parts the Console's screens share (users, partners, affiliate, brands, feedback):
  * a table cell, a stat tile that toggles a filter, a section heading in a drawer, and copying text.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';

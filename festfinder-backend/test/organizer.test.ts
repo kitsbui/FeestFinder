@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, type TestEnv } from './helpers.ts';
-import { many } from '../src/db/index.ts';
+import { many, one } from '../src/db/index.ts';
 
 describe('organizer back office (Ravolution)', () => {
   let env: TestEnv;
@@ -201,6 +201,66 @@ describe('organizer back office (Ravolution)', () => {
     assert.equal(long.body.error.code, 'invalid_input');
     const blank = await env.as(token).patch(`/organizer/events/${draft.body.id}`, { dressCode: '  ' });
     assert.equal(blank.body.dressCode, null);
+  });
+
+  it('keeps the way in to the venue, 200 characters at most, and clears it when blank', async () => {
+    const draft = await env.as(token).post('/organizer/events', { title: 'Way in', genre: 'EDM' });
+    const path = `/organizer/events/${draft.body.id}`;
+    const set = await env.as(token).patch(path, { entryNote: 'Tầng 3, cổng B' });
+    assert.equal(set.body.entryNote, 'Tầng 3, cổng B');
+    const long = await env.as(token).patch(path, { entryNote: 'x'.repeat(201) });
+    assert.equal(long.body.error.code, 'invalid_input');
+    const blank = await env.as(token).patch(path, { entryNote: '  ' });
+    assert.equal(blank.body.entryNote, null);
+  });
+
+  it('places the night by its venue or its pin, and the city follows it', async () => {
+    // A venue's stored city can be wrong: its pin says where it is.
+    const saigon = await one<any>(env.ctx.db, 'insert into venues (name, address, area, city, lat, lng) values ($1,$2,$3,$4,$5,$6) returning id', ['Pin Hall', '12 Lê Lợi, Bến Nghé, Quận 1', 'Quận 1', 'da-nang', 10.776, 106.7]);
+    const island = await one<any>(env.ctx.db, 'insert into venues (name, address, area, city, lat, lng) values ($1,$2,$3,$4,$5,$6) returning id', ['Phuket Island', 'Patong, Kathu, Phuket', 'Kathu', 'ho-chi-minh', 7.8804, 98.3923]);
+    const created = await env.as(token).post('/organizer/events', { title: 'Where', genre: 'EDM', venueId: saigon.id });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.city, 'ho-chi-minh');
+    assert.equal(created.body.venue.address, '12 Lê Lợi, Bến Nghé, Quận 1');
+    const path = `/organizer/events/${created.body.id}`;
+
+    // A venue in a city FeestFinder does not list is refused, and the night keeps its venue and city.
+    const refused = await env.as(token).patch(path, { venueId: island.id });
+    assert.equal(refused.body.error.code, 'city_not_listed');
+    const kept = await one<any>(env.ctx.db, 'select venue_id, city from events where id = $1', [created.body.id]);
+    assert.equal(kept.venue_id, saigon.id);
+    assert.equal(kept.city, 'ho-chi-minh');
+    // Sending the city along (as the Studio does) does not let an unlisted venue or pin through.
+    assert.equal((await env.as(token).patch(path, { venueId: island.id, city: 'ho-chi-minh' })).body.error.code, 'city_not_listed');
+    assert.equal((await env.as(token).patch(path, { venueId: null, city: 'ho-chi-minh', lat: 7.8804, lng: 98.3923 })).body.error.code, 'city_not_listed');
+
+    // A pin the organiser sets on the map places the night in the city the pin is in.
+    const hanoi = await env.as(token).patch(path, { venueId: null, lat: 21.0285, lng: 105.8542 });
+    assert.equal(hanoi.status, 200);
+    assert.equal(hanoi.body.city, 'ha-noi');
+    assert.equal(hanoi.body.venue.lat, 21.0285);
+
+    // A city the organiser picks stays, pin or no pin.
+    const chosen = await env.as(token).patch(path, { city: 'bangkok', lat: 13.7563, lng: 100.5018 });
+    assert.equal(chosen.body.city, 'bangkok');
+
+    // The pin is a pair, in range, and clears as a pair.
+    assert.equal((await env.as(token).patch(path, { lat: 21.03 })).body.error.code, 'pin_pair');
+    assert.equal((await env.as(token).patch(path, { lat: 91, lng: 10 })).body.error.code, 'invalid_input');
+    const cleared = await env.as(token).patch(path, { lat: null, lng: null });
+    assert.equal(cleared.status, 200);
+    assert.equal(cleared.body.venue.lat, null);
+  });
+
+  it('fills a picked venue\'s address only when the organiser sent none', async () => {
+    const hall = await one<any>(env.ctx.db, 'insert into venues (name, address, area, city, lat, lng) values ($1,$2,$3,$4,$5,$6) returning id', ['Gate Hall', '1 Nguyễn Huệ, Bến Nghé, Quận 1', 'Quận 1', 'ho-chi-minh', 10.774, 106.704]);
+    const filled = await env.as(token).post('/organizer/events', { title: 'Filled', genre: 'EDM', venueId: hall.id });
+    assert.equal(filled.status, 201);
+    assert.equal(filled.body.venue.address, '1 Nguyễn Huệ, Bến Nghé, Quận 1');
+    const typed = await env.as(token).post('/organizer/events', { title: 'Typed', genre: 'EDM', venueId: hall.id, address: '3rd floor, 1 Nguyễn Huệ' });
+    assert.equal(typed.status, 201);
+    assert.equal(typed.body.venue.address, '3rd floor, 1 Nguyễn Huệ');
+    assert.equal(typed.body.venue.id, hall.id);
   });
 
   it('reads the inbox, replies, and gets an acknowledgement', async () => {

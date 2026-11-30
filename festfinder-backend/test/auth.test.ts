@@ -31,6 +31,9 @@ describe('sign-up and sign-in', () => {
     assert.equal(verify.body.user.email, 'new.person@example.com');
     assert.equal(verify.body.user.hasPassword, false);
     assert.match(String(verify.headers['set-cookie']), /ff_session=.*HttpOnly/i);
+    // The test clock is pinned in the past; the browser reads Expires by the real clock, so the cookie lives on from now.
+    const expires = Date.parse(String(verify.headers['set-cookie']).match(/Expires=([^;]+)/i)?.[1] ?? '');
+    assert.ok(expires > Date.now() + 59 * 86400_000 && expires < Date.now() + 61 * 86400_000, 'Expires counts from the real clock');
     const me = await env.as(verify.body.token).get('/me');
     assert.equal(me.body.user.signupMethod, 'email');
 

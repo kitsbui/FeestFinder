@@ -6,8 +6,10 @@
  */
 export const CUTOVER: readonly RegExp[] = [
   /^\/kit$/,
-  // The home page, both languages: every event as a table, a grid or a map (/list redirects here).
+  // The home page, both languages: the nights by day, with the highlight (/list redirects here).
   /^\/(en)?$/,
+  // The map of every coming night, both languages (/map?lang=en is rewritten to /map/en).
+  /^\/map(\/en)?$/,
   // The event pages, both languages (/e/<slug>/en is where ?lang=en is rewritten to).
   /^\/e\/[^/]+(\/en)?$/,
   // The organiser pages, both languages.
@@ -16,9 +18,6 @@ export const CUTOVER: readonly RegExp[] = [
   /^\/a(\/en)?$/,
   /^\/a\/(style|city)\/[^/]+(\/en)?$/,
   /^\/a\/(?!(en|style|city)(\/|$))[^/]+(\/en)?$/,
-  // Projects looking for backers: the list, one project, its owner's page, a new one, one's own; both languages.
-  /^\/p(\/(en|new|mine))?$/,
-  /^\/p\/(?!(en|new|mine)(\/|$))[^/]+(\/(en|manage))?$/,
   // The blog: the list, one post, its author's page, a new one, one's own; both languages.
   /^\/blog(\/(en|new|mine))?$/,
   /^\/blog\/(?!(en|new|mine)(\/|$))[^/]+(\/(en|edit))?$/,

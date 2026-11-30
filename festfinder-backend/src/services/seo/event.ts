@@ -10,7 +10,6 @@ import { loadTimetable } from '../../presenters/timetable.ts';
 import { faqFor } from '../../routes/discussion.ts';
 import { latestUpdates } from '../../routes/night.ts';
 import { OG_HEIGHT, OG_WIDTH } from '../ogimage.ts';
-import { sponsorsOf } from '../projects.ts';
 import { abs, addressOf, baseOf, clip, crumbList, eventLine, type EventSeo, hostOf, inLang, longDate, ogFallback, orgSameAsOf, priceLine, ROBOTS, SCHEMA_TYPE, shortDay, siteNodes, t, text, vnIso, whenLine } from './shared.ts';
 
 /* An event page for search engines and AI assistants. Part of services/seo.ts. */
@@ -151,7 +150,6 @@ export async function buildEventSeo(ctx: Ctx, slug: string, lang: Lang = 'vi'): 
   };
 
   // ---- structured data ----
-  const sponsors = await sponsorsOf(ctx.db, ev.id);
   const ids = { site: `${base}/#website`, page: url, event: `${url}#event`, crumbs: `${url}#breadcrumb`, faq: `${url}#faq` };
   const event = {
     '@type': SCHEMA_TYPE[ev.genre ?? ''] ?? 'Event',
@@ -184,8 +182,6 @@ export async function buildEventSeo(ctx: Ctx, slug: string, lang: Lang = 'vi'): 
     },
     organizer: org ? { '@type': 'Organization', name: org.name, url: base + inLang(`/o/${org.slug}`, lang), sameAs: orgSameAsOf(org) } : undefined,
     performer: lineup.length ? lineup.slice(0, 30).map((name) => ({ '@type': 'PerformingGroup', name })) : undefined,
-    // Sponsors who backed the project the night came from (services/projects.ts).
-    sponsor: sponsors.length ? sponsors.map((x) => ({ '@type': 'Organization', name: x.name })) : undefined,
     offers: ev.entry_mode !== 'paid'
         ? { '@type': 'Offer', price: 0, priceCurrency: ev.currency, availability: 'https://schema.org/InStock', url }
         : ev.price_from

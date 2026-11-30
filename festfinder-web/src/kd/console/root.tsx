@@ -28,10 +28,10 @@ import { WorkspaceSwitch } from '../ui/workspaces';
 
 export type ConsoleTab =
   | 'overview' | 'queue' | 'claims' | 'events' | 'organizers' | 'venues' | 'artists' | 'reports' | 'feedback'
-  | 'partners' | 'affiliate' | 'brands' | 'projects' | 'blog' | 'news' | 'featured' | 'users' | 'orders' | 'insights' | 'audit';
+  | 'partners' | 'affiliate' | 'brands' | 'blog' | 'news' | 'featured' | 'users' | 'orders' | 'insights' | 'audit';
 export interface Counts {
   queue: number; verification: number; reports: number; ads: number; appeals: number;
-  claims: number; profileClaims: number; allClaims: number; unresolvedVenues?: number; projects?: number; blog?: number;
+  claims: number; profileClaims: number; allClaims: number; unresolvedVenues?: number; blog?: number;
 }
 
 interface ConsoleCtx { lang: Lang; q: string; counts: Counts | null; refreshCounts: () => void }
@@ -42,7 +42,7 @@ export function useConsole(): ConsoleCtx {
   return v;
 }
 
-const TABS: ConsoleTab[] = ['overview', 'claims', 'events', 'organizers', 'venues', 'artists', 'reports', 'feedback', 'partners', 'affiliate', 'brands', 'projects', 'blog', 'news', 'featured', 'users', 'orders', 'insights', 'audit'];
+const TABS: ConsoleTab[] = ['overview', 'claims', 'events', 'organizers', 'venues', 'artists', 'reports', 'feedback', 'partners', 'affiliate', 'brands', 'blog', 'news', 'featured', 'users', 'orders', 'insights', 'audit'];
 /** Routes that belong to a tab of another name. */
 const ALIAS: Record<string, ConsoleTab> = { verification: 'organizers' };
 
@@ -133,7 +133,6 @@ function Console({ lang, name, children }: { lang: Lang; name: string; children:
       { key: 'partners', label: T.tabPartners, href: '/console/partners' },
       { key: 'affiliate', label: T.tabAffiliate, href: '/console/affiliate' },
       { key: 'brands', label: T.tabBrands, href: '/console/brands' },
-      { key: 'projects', label: T.tabProjects, href: '/console/projects', count: n(counts?.projects) },
     ] },
     { key: 'platform', label: T.navPlatform, href: '/console/featured', icon: i(SlidersHorizontalIcon), sub: [
       { key: 'featured', label: T.tabFeatured, href: '/console/featured', count: n(counts?.ads) },

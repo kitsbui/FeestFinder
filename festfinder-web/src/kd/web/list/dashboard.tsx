@@ -77,7 +77,6 @@ export function Dashboard({ lang, heading, events, today, city, styles, places, 
     keep.delete('q');
     keep.delete('style');
     history.replaceState(history.state, '', location.pathname + (keep.size ? '?' + keep : ''));
-    document.documentElement.removeAttribute('data-asked');
     setCleared(true);
     setFound(null);
   };

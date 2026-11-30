@@ -173,7 +173,6 @@ async function tellOwners(ctx: Ctx, url: string) {
   const users = await many<{ id: string; url: string }>(ctx.db,
     `select id, '/app/settings' as url from users where split_part(photo_url, '#', 1) = $1
      union select owner_user_id, '/studio/artist' from artists where owner_user_id is not null and (split_part(image_url, '#', 1) = $1 or split_part(cover_url, '#', 1) = $1)
-     union select owner_user_id, '/p/' || slug || '/manage' from projects where split_part(cover_url, '#', 1) = $1
      union select m.owner_id, '/profile' from moments m where m.owner_kind = 'user' and m.url = $1 and m.removed_at is null
      union select a.owner_user_id, '/studio/artist' from moments m join artists a on a.id = m.owner_id
        where m.owner_kind = 'artist' and m.url = $1 and m.removed_at is null and a.owner_user_id is not null`, [url]);
@@ -235,7 +234,6 @@ export const PICTURE_COLUMNS: { table: string; columns: string[]; lists?: string
   { table: 'artists', columns: ['image_url', 'cover_url'], shown: 'hidden_at' },
   { table: 'organizers', columns: ['logo_url', 'cover_url'] },
   { table: 'users', columns: ['photo_url'] },
-  { table: 'projects', columns: ['cover_url'] },
   { table: 'moments', columns: ['url'], shown: 'removed_at' },
   { table: 'event_posts', columns: ['photo_url'], shown: 'visible' },
   { table: 'artist_mixes', columns: ['thumbnail_url'] },
@@ -247,6 +245,8 @@ export const PICTURE_COLUMNS: { table: string; columns: string[]; lists?: string
 ];
 /** Picture columns no page shows to the public (a brand's request, read by the team as linked; a chart's sleeve, which no page draws): never resized. */
 export const UNSERVED_PICTURE_COLUMNS = ['ad_inquiries.logo_url', 'ad_inquiries.product_images', 'chart_entries.image_url'];
+/** Tables a retired feature left in the schema: no page reads their pictures, and migration 067's triggers and indexes stay on them (never dropped). */
+export const RETIRED_PICTURE_TABLES = ['projects'];
 
 /**
  * One query: whether a stored link (framed or not), a link in a list or a picture in a post's

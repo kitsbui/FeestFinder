@@ -74,7 +74,7 @@ export interface Config {
   anthropicModel: string;
   aiGuideEnabled: boolean;
   /**
-   * Whether posting (comments, submitted events, projects, mixes) needs a phone proven with a code.
+   * Whether posting (comments, submitted events, mixes) needs a phone proven with a code.
    * Off since 2026-10-20 (owner: signing in, with Google, is enough). Decree 147/2024 asks networks
    * where people publish to verify accounts by phone: REQUIRE_PHONE_TO_POST=1 turns it back on with
    * no code change.

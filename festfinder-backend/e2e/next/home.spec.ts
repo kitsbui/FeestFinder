@@ -2,10 +2,10 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { watch } from '../checks.ts';
 
 /*
- * The home page is the list of every event (owner, 2026-10-17; festfinder-web/src/kd/web/list):
- * no "Khám phá" page any more, /list and /map lead here with their filters, the banner and the
- * questions sit below the list, and the logo and icons both fronts serve load. The list itself is
- * checked in list.spec.ts.
+ * The home page is the list of every event by day (owner, 2026-10-17; festfinder-web/src/kd/web/list):
+ * no "Khám phá" page any more, /list leads here with its filters and /map leads to the map page
+ * (owner, 2026-11-30), the banner and the questions sit below the list, and the logo and icons both
+ * fronts serve load. The list itself is checked in list.spec.ts, the map page in map.spec.ts.
  */
 
 async function open(page: Page, path = '/') {
@@ -18,7 +18,7 @@ async function open(page: Page, path = '/') {
 test.describe('the home page', () => {
   test('arrives as HTML with every event and its other language (the questions are on /about)', async ({ request }) => {
     const html = await (await request.get('/')).text();
-    // The server HTML contains calendar chips linking to events
+    // The server HTML lists the nights by day, each linking to its event
     for (const title of ['HOZO Super Fest', 'Ravolution Music Festival']) expect(html).toContain(title);
     expect(html).toContain('href="/e/hozo"');
     expect(html).toContain('href="/e/ravo"');
@@ -43,7 +43,7 @@ test.describe('the home page', () => {
     expect(problems).toEqual([]);
   });
 
-  test('the old addresses of the list and the map lead here with their filters', async ({ page }) => {
+  test('the old address of the list leads here with its filters; /map is the map page (owner, 2026-11-30)', async ({ page }) => {
     const moved = await page.request.get('/list?style=techno&view=grid', { maxRedirects: 0 });
     expect(moved.headers().location).toBe('/?style=techno&view=grid');
     await page.goto('/list?style=techno&view=grid');
@@ -52,8 +52,7 @@ test.describe('the home page', () => {
     await page.goto('/list?lang=en');
     await expect(page).toHaveURL(/\/\?lang=en$/);
     await page.goto('/map');
-    // The /map address redirects to the home page (view parameter is ignored now)
-    await expect(page).toHaveURL(/\/\?view=map$/);
+    await expect(page).toHaveURL(/\/map$/);
   });
 
   test('the search and its styles land on the home page’s list', async ({ page }) => {
@@ -140,10 +139,11 @@ test('a featured shelf takes the highlight slot, and says when it is paid for', 
 });
 
 /*
- * The map and calendar hold the screen's height, so the footer never rises into view.
+ * The footer of a city page stays below the first screen. A city with nights (Hà Nội has none in the seed, so
+ * its list is short and the footer shows in the first screen).
  */
 test('the footer stays below the first screen', async ({ page }) => {
-  const problems = await open(page, '/?city=ha-noi');
+  const problems = await open(page, '/?city=ho-chi-minh');
   await page.setViewportSize({ width: 390, height: 844 });
   const top = await page.locator('footer').evaluate((f) => f.getBoundingClientRect().top);
   expect(top).toBeGreaterThanOrEqual(844);

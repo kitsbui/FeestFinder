@@ -68,7 +68,9 @@ test('signed out: fill, sign in, organiser, send; the logo and cover are kept', 
 
   // Step 4: the review. Signed in with no organiser yet, the submit makes one.
   await expect(page.getByRole('dialog', { name: 'Bạn đến với âm nhạc thế nào?' })).toHaveCount(0);
-  await page.getByRole('checkbox').check();
+  await page.getByRole('checkbox', { name: /^Thông tin chính xác/ }).check();
+  // Promote it once reviewed (owner, 2026-11-30): the send goes on to the advertising request.
+  await page.getByRole('checkbox', { name: 'Đẩy tin sau khi duyệt' }).check();
   await page.getByRole('button', { name: 'Tạo hồ sơ nhà tổ chức để gửi', exact: true }).click();
 
   // The role picker opens on its organiser step; the send follows the organiser, with no second tap.
@@ -77,8 +79,7 @@ test('signed out: fill, sign in, organiser, send; the logo and cover are kept', 
   await picker.getByLabel('Tên nhà tổ chức').fill(`Ban To Chuc ${stamp % 100000}`);
   await picker.getByRole('button', { name: 'Tạo hồ sơ', exact: true }).click();
 
-  await expect(page.getByText('Đã gửi duyệt', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Nháp · tự lưu', { exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/studio\/ads\?event=/);
 
   // The listing was sent for review with its price and its cover.
   const list = (await (await page.request.get('/organizer/events')).json()) as { items: { id: string; title: string }[] };
@@ -86,5 +87,6 @@ test('signed out: fill, sign in, organiser, send; the logo and cover are kept', 
   expect(mine, title).toBeTruthy();
   const ev = await (await page.request.get(`/organizer/events/${mine!.id}`)).json();
   expect([ev.status, ev.priceFrom, ev.coverUrl !== null]).toEqual(['in_review', 250000, true]);
+  expect(new URL(page.url()).searchParams.get('event')).toBe(mine!.id);
   expect(problems).toEqual([]);
 });

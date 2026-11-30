@@ -99,12 +99,21 @@ test.describe('pages for search engines', () => {
 });
 
 test('the old back-office and map addresses lead to their pages', async ({ request }) => {
-  const moved: [string, string][] = [['/organizer', '/studio'], ['/admin', '/console'], ['/map', '/?view=map'], ['/list', '/']];
+  const moved: [string, string][] = [['/organizer', '/studio'], ['/admin', '/console'], ['/?view=map', '/map?view=map'], ['/list', '/']];
   for (const [from, to] of moved) {
     const res = await request.get(from, { maxRedirects: 0 });
     expect([307, 308], from).toContain(res.status());
     const at = new URL(res.headers().location, res.url());
     expect(at.pathname + at.search, from).toBe(to);
+  }
+});
+
+test('the projects addresses (removed 2026-11-30) lead home, permanently', async ({ request }) => {
+  for (const from of ['/p', '/p/new', '/p/mine', '/p/some-project']) {
+    const res = await request.get(from, { maxRedirects: 0 });
+    expect([308], from).toContain(res.status());
+    const at = new URL(res.headers().location, res.url());
+    expect(at.pathname, from).toBe('/');
   }
 });
 
@@ -250,7 +259,7 @@ test('a cover that does not load leaves the art, not a broken image', async ({ p
     body.items = body.items.map((e: object) => ({ ...e, coverUrl: 'https://covers.example/gone.jpg' }));
     await route.fulfill({ json: body });
   });
-  await page.goto('/?q=ravolution');
+  await page.goto('/map?q=ravolution');
   await page.locator('.maplibregl-marker button').first().click();
   const cover = page.getByRole('region', { name: 'Bản đồ sự kiện' }).locator('img.kd-cover').first();
   await expect(cover).toHaveAttribute('data-broken', '');

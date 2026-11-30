@@ -71,7 +71,10 @@ export async function resolveSession(ctx: Ctx, req: FastifyRequest): Promise<Ses
 
 /** Web clients get an httpOnly cookie; apps read `token` from the body and send it as a Bearer header. */
 export function setSessionCookie(ctx: Ctx, reply: FastifyReply, token: string, expiresAt: Date) {
+  // The browser reads Expires by its own clock: a clock pinned for the screen tests and the preview
+  // (FF_NOW) would hand it a date already past, and the cookie would be dropped at once.
+  const left = expiresAt.getTime() - ctx.clock.now().getTime();
   reply.setCookie(SESSION_COOKIE, token, {
-    httpOnly: true, sameSite: 'lax', secure: ctx.config.cookieSecure, path: '/', expires: expiresAt,
+    httpOnly: true, sameSite: 'lax', secure: ctx.config.cookieSecure, path: '/', expires: new Date(Date.now() + left),
   });
 }

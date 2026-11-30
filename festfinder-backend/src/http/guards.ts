@@ -14,7 +14,7 @@ export function requireUser(req: FastifyRequest): UserSession {
 }
 
 /**
- * Writing what other people read (a comment, a submitted event, a project, a mix). Signing in is
+ * Writing what other people read (a comment, a submitted event, a mix). Signing in is
  * enough (owner, 2026-10-20). With REQUIRE_PHONE_TO_POST (config.requirePhoneToPost) it also needs a
  * Vietnamese number proven with a one-time code, as Decree 147/2024 asks of networks where people
  * publish; the screens answer `phone_unverified` by opening that step.

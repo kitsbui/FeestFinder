@@ -2,10 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { watch } from '../checks.ts';
 
 /*
- * The artists and the projects of design v2 phase 3 (artboard 08 of the design review): the
- * directory's tabs by who runs the profile with their counts and square cards with the next show,
- * no explanatory line; an artist's page in tabs (shows, mixes, played, about) without a second
- * banner of their name; /p's empty state says one thing and offers one.
+ * The artists of design v2 phase 3 (artboard 08 of the design review): the directory's tabs by
+ * who runs the profile with their counts and square cards with the next show, no explanatory
+ * line; an artist's page in tabs (shows, mixes, played, about) without a second banner of their name.
  */
 
 async function open(page: Page, path: string) {
@@ -57,12 +56,3 @@ test('an artist: no banner repeating the name, one column with the shows first',
   expect(problems).toEqual([]);
 });
 
-test('/p: one line and one thing to do when nothing matches', async ({ page }) => {
-  await open(page, '/p?seeking=venue');
-  const empty = page.getByRole('status');
-  if (await empty.count()) {
-    await empty.getByRole('button', { name: 'Bỏ lọc' }).click();
-    await expect(page).not.toHaveURL(/seeking=/);
-  }
-  await expect(page.getByRole('link', { name: 'Tạo dự án' }).first()).toHaveAttribute('href', '/p/new');
-});

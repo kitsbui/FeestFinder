@@ -69,9 +69,8 @@ test('a Thai page reads Thai from the list to an event, and offers every languag
   await expect(footer.getByRole('link', { name: '日本語' })).toHaveAttribute('href', '/?lang=ja');
   await expect(footer.getByRole('link', { name: 'Bahasa Indonesia' })).toHaveAttribute('href', '/?lang=id');
   await expect(footer.getByRole('link', { name: 'ไทย' })).toHaveCount(0);
-  // A night in the calendar opens its card, and the card the event.
-  await page.getByRole('link', { name: /Ravolution Music Festival/ }).first().click();
-  await page.getByRole('dialog').locator('a[href="/e/ravo?lang=th"]').click();
+  // A night in the list opens the event, in Thai.
+  await page.locator('main a[href="/e/ravo?lang=th"]').first().click();
   await expect(page).toHaveURL(/\/e\/ravo\?lang=th$/);
   await expect(page.getByText('ราคา', { exact: true }).first()).toBeVisible();
   // What the organiser wrote stays as written; the API answers in English.
@@ -109,7 +108,7 @@ test('a first visit reads English; the language a person picks is kept, and a sh
   expect(at('/e/ravo', '', 'vi')).toBeNull();
   expect(at('/blog/some-post', '', 'en')).toBe('/blog/some-post?lang=en');
   expect(at('/e/ravo', '', null, 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)')).toBeNull();
-  for (const p of ['/studio', '/p/new', '/blog/new', '/console', '/e/ravo.md']) expect(at(p, '', null)).toBeNull();
+  for (const p of ['/studio', '/blog/new', '/console', '/e/ravo.md']) expect(at(p, '', null)).toBeNull();
   // A language link keeps the choice and opens the clean address, for anyone.
   expect(langRedirect({ path: '/e/ravo', search: '?setlang=vi&lang=en', cookie: 'en', ua: CHROME })).toEqual({ to: '/e/ravo', set: 'vi' });
   expect(langRedirect({ path: '/', search: '?view=map&setlang=en', cookie: null, ua: null })).toEqual({ to: '/?view=map&lang=en', set: 'en' });

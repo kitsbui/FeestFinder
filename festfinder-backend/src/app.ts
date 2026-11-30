@@ -41,7 +41,6 @@ import adminOrganizerRoutes from './routes/admin/organizers.ts';
 import adminUserRoutes from './routes/admin/users.ts';
 import adminIngestRoutes from './routes/admin/ingest.ts';
 import devConsoleRoutes from './routes/dev-console.ts';
-import projectRoutes from './routes/projects.ts';
 import blogRoutes from './routes/blog.ts';
 import newsRoutes from './routes/news.ts';
 import styleRoutes from './routes/styles.ts';
@@ -385,7 +384,6 @@ export async function buildApp(ctx: Ctx): Promise<FastifyInstance> {
   await app.register(analyticsRoutes);
   await app.register(clientErrorRoutes);
   await app.register(brandRoutes);
-  await app.register(projectRoutes);
   await app.register(blogRoutes);
   await app.register(newsRoutes);
   await app.register(styleRoutes);

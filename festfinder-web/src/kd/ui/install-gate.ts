@@ -1,16 +1,16 @@
 /**
- * Whether the install strip shows on this page (ui/install.tsx), with none of its code: the frame
- * (web/chrome.tsx) counts the visit here and loads the strip, its sheet and its icon only when it
- * will show (a phone, a second visit or more, not installed, not put away in the last 30 days).
+ * Whether the install button shows on this page (ui/install-button.tsx), with none of its code: the
+ * frame (web/chrome.tsx) asks here and loads the button, its icon and its sheet only when it will
+ * show (a phone, not installed, not put away in the last 7 days).
  */
 
-const DISMISS_KEY = 'ff:install-dismissed';
-const VISITS_KEY = 'ff:visits';
+const DISMISS_KEY = 'ff:install-button-dismissed';
 /** Set by runtime/pwa.ts on `appinstalled`, cleared by the head's line when Chrome offers to install again. */
 export const INSTALLED_KEY = 'ff:installed';
+const WEEK = 7 * 86_400_000;
 
-/** A phone or a tablet (an iPad says Macintosh, with touch): which steps fit is install.tsx's question. */
-export const isPhone = (ua: string) => /iPhone|iPad|iPod|Android/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+/** A phone, not a tablet: an iPhone, or an Android whose agent says "Mobile" (an Android tablet's does not; an iPad is not a phone). */
+export const isPhone = (ua: string) => /iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua));
 
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } };
@@ -25,21 +25,17 @@ export function isInstalled(): boolean {
   return new URLSearchParams(location.search).get('source') === 'app';
 }
 
-/** The strip's rule: a phone, a second visit or more, not installed, not dismissed in the last 30 days. */
-export function shouldNudge(o: { installed: boolean; phone: boolean; visits: number; dismissedAt: number | null; now: number }): boolean {
+/** The button's rule: a phone, not installed, not put away in the last 7 days. */
+export function shouldShowInstall(o: { installed: boolean; phone: boolean; dismissedAt: number | null; now: number }): boolean {
   if (o.installed || !o.phone) return false;
-  if (o.dismissedAt && o.now - o.dismissedAt < 30 * 86_400_000) return false;
-  return o.visits >= 2;
+  if (o.dismissedAt && o.now - o.dismissedAt < WEEK) return false;
+  return true;
 }
 
-
-/** Counts this visit (once per page) and says whether the strip shows: not over a sheet the person is in. */
-export function countVisit(): boolean {
-  const visits = Number(read(VISITS_KEY) ?? '0') + 1;
-  write(VISITS_KEY, String(visits));
-  const busy = !!document.querySelector('dialog[open]');
-  return !busy && shouldNudge({ installed: isInstalled(), phone: isPhone(navigator.userAgent), visits, dismissedAt: Number(read(DISMISS_KEY) ?? '') || null, now: Date.now() });
+/** Whether the button shows on this page. */
+export function installButtonShows(): boolean {
+  return shouldShowInstall({ installed: isInstalled(), phone: isPhone(navigator.userAgent), dismissedAt: Number(read(DISMISS_KEY) ?? '') || null, now: Date.now() });
 }
 
-/** "✕": not for 30 days. */
-export function dismissStrip() { write(DISMISS_KEY, String(Date.now())); }
+/** "×": not for 7 days. */
+export function dismissInstallButton() { write(DISMISS_KEY, String(Date.now())); }

@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { watch } from '../checks.ts';
 
 /*
- * The home page (owner, 2026-11-06) shows a map and calendar. The event page keeps "Mua vé" within reach;
+ * The map page (/map, owner 2026-11-30) shows a map and calendar; the home page lists the nights by day.
+ * The event page keeps "Mua vé" within reach;
  * the organiser's answers and everyone's comments are one "Bình luận". Questions live on /about
  * with their FAQPage JSON-LD.
  */
@@ -15,9 +16,9 @@ async function open(page: Page, path: string) {
 }
 
 for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop', width: 1440, height: 900 }]) {
-  test(`${size.name}: the home page shows a map and calendar`, async ({ page }) => {
+  test(`${size.name}: the map page shows a map and calendar`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
-    const problems = await open(page, '/');
+    const problems = await open(page, '/map');
     const main = page.getByRole('main');
     // Map section
     await expect(main.locator('section[aria-label*="Bản đồ"]')).toBeVisible();

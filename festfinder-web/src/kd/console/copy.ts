@@ -21,7 +21,6 @@ export const CONSOLE = {
   tabPartners: { en: 'Ticket partners', vi: 'Đối tác vé' },
   tabAffiliate: { en: 'Affiliate', vi: 'Tiếp thị liên kết' },
   tabBrands: { en: 'Brand campaigns', vi: 'Chiến dịch thương hiệu' },
-  tabProjects: { en: 'Projects', vi: 'Dự án' },
   tabBlog: { en: 'Blog', vi: 'Blog' },
   tabNews: { en: 'News feed', vi: 'Tin tức' },
   tabFeedback: { en: 'Feedback', vi: 'Góp ý' },

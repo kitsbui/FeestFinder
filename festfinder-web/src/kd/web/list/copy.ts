@@ -41,4 +41,10 @@ export const LIST = {
   // the search's artists, and the phone's next seven days
   artists: { en: 'Artists', vi: 'Nghệ sĩ' },
   nextWeek: { en: 'Next 7 days', vi: '7 ngày tới' },
+  // the list by day, its "Xem thêm", and the banner's empty slot
+  byDay: { en: 'By day', vi: 'Theo ngày' },
+  noDate: { en: 'No date', vi: 'Chưa có ngày' },
+  seeMore: { en: 'See more', vi: 'Xem thêm' },
+  advertiseHere: { en: 'Advertise here', vi: 'Quảng cáo ở đây' },
+  advertiseAction: { en: 'Book an ad', vi: 'Đặt quảng cáo' },
 } satisfies Dict;

@@ -1,4 +1,4 @@
-/** The boxes of an event's card (web/card.tsx; kd/img.ts), from kd.css: a module of their own, which the list's days and the blog's and projects' cards share. */
+/** The boxes of an event's card (web/card.tsx; kd/img.ts), from kd.css: a module of their own, which the list's days and the blog's cards share. */
 import { fit } from '../img';
 
 /** A 16:10 card in a grid (.kd-cards, 260 to 400px; one across a phone). */

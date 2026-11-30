@@ -9,6 +9,7 @@ import { FF } from '@/runtime/ff';
 import { pick, type Lang, type Pair, tx } from '../../copy';
 import { useKd } from '../../runtime';
 import { buttonClass, IconButton } from '../../ui/actions';
+import { inLang, KdLink } from '../../link';
 import { LIST } from './copy';
 import { imgAttrs, square } from '../../img';
 
@@ -51,5 +52,20 @@ export function AdBanner({ ad, lang }: { ad: Ad; lang: Lang }) {
       ) : null}
       <IconButton label={T.adHide} size="sm" onClick={hide}><XIcon size={16} aria-hidden="true" /></IconButton>
     </aside>
+  );
+}
+
+/** The banner's empty slot: a line and one button to book a place (a signed-in organiser's goes to Studio's ads). */
+export function AdvertiseRow({ lang }: { lang: Lang }) {
+  const kd = useKd();
+  const T = pick(LIST, lang);
+  const own = !!kd.session?.organizers?.length;
+  return (
+    <section className="kd-wrap pt-14">
+      <div className="kd-card flex flex-wrap items-center justify-between gap-4 p-5">
+        <span className="kd-h">{T.advertiseHere}</span>
+        <KdLink href={own ? '/studio/ads' : inLang('/advertise', lang)} className={buttonClass({})}>{T.advertiseAction}</KdLink>
+      </div>
+    </section>
   );
 }

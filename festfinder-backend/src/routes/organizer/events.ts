@@ -5,7 +5,7 @@ import type { Queryable } from '../../db/index.ts';
 import { json, many, one } from '../../db/index.ts';
 import { badRequest, conflict, notFound } from '../../lib/errors.ts';
 import { fill, GENRES, L, REJECT_REASONS, type Localized } from '../../lib/i18n.ts';
-import { citySlug, launchedCity, timezoneOf } from '../../lib/places.ts';
+import { cityAt, cityLabel, citySlug, isLaunched, launchedCity, timezoneOf } from '../../lib/places.ts';
 import { ARTIST_LINK, ORGANIZER_TYPE, type OrganizerType } from '../../lib/network.ts';
 import { cleanOrgLinks } from '../../services/organizers.ts';
 import { EVENT_TYPES, isStyle } from '../../lib/styles.ts';
@@ -52,7 +52,7 @@ export function presentDraft(ev: any) {
     logoUrl: ev.logo_url, coverUrl: ev.cover_url,
     startsOn: ev.starts_on, endsOn: ev.ends_on, startTime: ev.start_time, endTime: ev.end_time,
     venue: { id: ev.venue_id, name: ev.venue_name, address: ev.address, area: ev.area, lat: ev.lat, lng: ev.lng, resolved: !!ev.venue_id || ev.lat !== null },
-    entryMode: ev.entry_mode, priceFrom: ev.price_from, capacity: ev.capacity, age: ev.age, dressCode: ev.dress_code ?? null, lineup: ev.lineup,
+    entryMode: ev.entry_mode, priceFrom: ev.price_from, capacity: ev.capacity, age: ev.age, dressCode: ev.dress_code ?? null, entryNote: ev.entry_note ?? null, lineup: ev.lineup,
     ticketUrl: ev.ticket_url, ticketLinks: ev.ticket_links ?? [], eventUrl: ev.event_url, brandUrl: ev.brand_url, soldOut: !!ev.sold_out,
     submittedAt: ev.submitted_at, publishedAt: ev.published_at,
     quality: qualityScore(draftFacts(ev)),
@@ -93,6 +93,11 @@ export const DraftInput = z.object({
   age: z.enum(['All ages', '16+', '18+']),
   /** What the night asks people to wear: one line, 120 characters at most; empty means none is asked. */
   dressCode: z.string().trim().max(120).nullable().transform((v) => v || null),
+  /** How to get in: the floor, the gate or the entrance, one line; empty means none is given. */
+  entryNote: z.string().trim().max(200).nullable().transform((v) => v || null),
+  /** The pin on the map: the venue's, or one the organiser set (a pair: both numbers, or both null). */
+  lat: z.number().min(-90).max(90).nullable(),
+  lng: z.number().min(-180).max(180).nullable(),
   lineup: z.array(z.string().trim().min(1).max(100)).max(80),
   ticketUrl: z.string().url().nullable(),
   /** More sellers, each for the viewers of some countries (ISO codes); the main link serves everyone else. */
@@ -160,7 +165,7 @@ export async function applyDraft(q: Queryable, id: string, body: z.infer<typeof 
   const map: Record<string, string> = {
     title: 'title', genre: 'genre', logoUrl: 'logo_url', coverUrl: 'cover_url', startsOn: 'starts_on', endsOn: 'ends_on',
     startTime: 'start_time', endTime: 'end_time', entryMode: 'entry_mode', priceFrom: 'price_from', capacity: 'capacity',
-    age: 'age', dressCode: 'dress_code', ticketUrl: 'ticket_url', eventUrl: 'event_url', brandUrl: 'brand_url', address: 'address', area: 'area', venueName: 'venue_name',
+    age: 'age', dressCode: 'dress_code', entryNote: 'entry_note', ticketUrl: 'ticket_url', eventUrl: 'event_url', brandUrl: 'brand_url', address: 'address', area: 'area', venueName: 'venue_name',
     city: 'city', eventType: 'event_type', soldOut: 'sold_out',
   };
   for (const [k, col] of Object.entries(map)) if ((body as any)[k] !== undefined) set[col] = (body as any)[k];
@@ -171,16 +176,36 @@ export async function applyDraft(q: Queryable, id: string, body: z.infer<typeof 
   if (body.entryMode === 'free') set.price_from = 0;
   if (body.startsOn && body.endsOn === undefined) set.ends_on = body.startsOn;
   if (body.endsOn && body.startsOn && body.endsOn < body.startsOn) throw badRequest('dates_order', L('The end date is before the start date', 'Ngày kết thúc trước ngày bắt đầu'));
+  // A venue from the registry says where the night is: its pin, and the city that pin is in.
+  let venueCity: string | null = null;
   if (body.venueId !== undefined) {
     if (body.venueId) {
       const v = await one<any>(q, 'select * from venues where id = $1', [body.venueId]);
       if (!v) throw badRequest('venue_unknown', L('Pick a venue from the list', 'Chọn địa điểm trong danh sách'));
-      // A venue from the registry also says which city the event is in.
-      Object.assign(set, { venue_id: v.id, venue_name: v.name, address: v.address, area: v.area, lat: v.lat, lng: v.lng, city: v.city });
+      venueCity = cityAt(v.lat, v.lng) ?? v.city;
+      Object.assign(set, { venue_id: v.id, venue_name: v.name, area: v.area, lat: v.lat, lng: v.lng });
+      // The venue's address fills in only when the organiser sent none (an edited address stays).
+      if (body.address === undefined) set.address = v.address;
     } else {
-      // Free-typed venue: no pin until we geocode it or a moderator places it.
+      // Free-typed venue: no pin until the organiser places one on the map or a moderator does.
       Object.assign(set, { venue_id: null, lat: null, lng: null });
     }
+  }
+  // A pin is a pair: both numbers, or both null (cleared), never one alone.
+  if ((body.lat === undefined) !== (body.lng === undefined) || (body.lat === null) !== (body.lng === null)) {
+    throw badRequest('pin_pair', L('A pin needs both a latitude and a longitude', 'Ghim cần cả vĩ độ và kinh độ'));
+  }
+  // The pin the organiser set on the map (it replaces a venue's).
+  if (body.lat !== undefined && body.lng !== undefined) Object.assign(set, { lat: body.lat, lng: body.lng });
+  // The city follows the pin, else the venue's own city. A city sent in the body is the organiser's choice and stays,
+  // but a pin or a venue in a city FeestFinder does not list is refused whatever city the body names.
+  if (body.venueId || body.lat !== undefined) {
+    const city = cityAt(set.lat as number | null, set.lng as number | null) ?? venueCity;
+    if (city && !isLaunched(city)) {
+      const name = cityLabel(city) ?? { en: city, vi: city };
+      throw badRequest('city_not_listed', L(`FeestFinder does not list events in ${name.en} yet`, `FeestFinder chưa có sự kiện ở ${name.vi}`));
+    }
+    if (city && body.city === undefined) set.city = city;
   }
   if (body.coverUrl !== undefined) {
     const up = body.coverUrl ? await one<{ sha256: string }>(q, 'select sha256 from uploads where url = $1', [baseOf(body.coverUrl)]) : null;

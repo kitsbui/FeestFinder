@@ -1,6 +1,6 @@
 'use client';
 /**
- * The share sheet of a page that is not an event (a collection, a project): the same channels as
+ * The share sheet of a page that is not an event (a collection): the same channels as
  * an event's (link, Zalo, Messenger, Facebook, a story image, a short clip, Threads, X, Telegram,
  * the phone's own sheet). The link carries no share tracking: it is the page itself.
  */
