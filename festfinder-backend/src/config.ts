@@ -189,6 +189,8 @@ export interface Config {
   /** VAPID keys for browser push. Without them, browser subscriptions go to the webhook too. */
   webPush: { publicKey: string; privateKey: string; subject: string } | null;
   /** Sentry-compatible DSN for unhandled errors. */
+  /** Instagram Business Discovery through FeestFinder's own Instagram account (services/meta.ts). */
+  meta: { token: string; igUserId: string } | null;
   sentryDsn: string | null;
   /** PostHog project key and host. Without a key, analytics events go nowhere. */
   posthog: { key: string; host: string } | null;
@@ -305,6 +307,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     webPush: process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY
       ? { publicKey: str('VAPID_PUBLIC_KEY'), privateKey: str('VAPID_PRIVATE_KEY'), subject: str('VAPID_SUBJECT', 'mailto:hello@feestfinder.com') }
       : null,
+    meta: process.env.META_ACCESS_TOKEN && process.env.META_IG_USER_ID ? { token: process.env.META_ACCESS_TOKEN, igUserId: process.env.META_IG_USER_ID } : null,
     sentryDsn: process.env.SENTRY_DSN || null,
     posthog: process.env.POSTHOG_KEY ? { key: process.env.POSTHOG_KEY, host: process.env.POSTHOG_HOST || 'https://eu.i.posthog.com' } : null,
     posthogLogs: process.env.POSTHOG_LOGS === '1' && !!process.env.POSTHOG_KEY,

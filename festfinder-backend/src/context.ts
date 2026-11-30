@@ -17,6 +17,8 @@ import type { ImageFetcher } from './services/remote-images.ts';
 import type { OembedFetcher } from './services/mixes.ts';
 import type { AudioFetcher } from './services/audio.ts';
 import type { ImageCdn } from './services/image-cdn.ts';
+import type { GraphFetcher } from './services/meta.ts';
+import type { CaptionReader } from './services/ingest/extract.ts';
 
 /** Everything a route or job needs. Built once in server.ts, or per test. */
 export interface Ctx {
@@ -48,6 +50,10 @@ export interface Ctx {
   oembed: OembedFetcher;
   /** Reads an MP3 an artist linked, once, to measure its waveform (services/audio.ts). */
   fetchAudio: AudioFetcher;
+  /** Meta's Graph API (services/meta.ts). Tests and the preview hand in fixtures. */
+  fetchGraph: GraphFetcher;
+  /** Claude reading an Instagram caption (ingest/extract.ts); null reads it by rules. */
+  captions: CaptionReader | null;
   oauth: { google: OAuthProvider | null; fb: OAuthProvider | null; ig: OAuthProvider | null; tiktok: OAuthProvider | null };
   checkLink: (url: string) => Promise<'ok' | 'broken'>;
   /** The network an ingestion run reads through. Tests hand in fixtures; otherwise the polite fetcher. */

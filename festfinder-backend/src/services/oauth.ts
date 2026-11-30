@@ -2,6 +2,8 @@
  * Google, Facebook and Instagram sign-in / connect. Each provider exchanges an authorization
  * code for a profile. Without app credentials, development uses MockOAuth.
  */
+import { GRAPH_VERSION } from './meta.ts';
+
 export type OAuthKind = 'google' | 'fb' | 'ig' | 'tiktok';
 
 export interface OAuthProfile {
@@ -68,7 +70,7 @@ export class GoogleOAuth implements OAuthProvider {
 export class FacebookOAuth implements OAuthProvider {
   private readonly appId: string;
   private readonly appSecret: string;
-  private readonly graph = 'https://graph.facebook.com/v21.0';
+  private readonly graph = `https://graph.facebook.com/${GRAPH_VERSION}`;
 
   constructor(appId: string, appSecret: string) {
     this.appId = appId;
@@ -77,7 +79,7 @@ export class FacebookOAuth implements OAuthProvider {
 
   authorizeUrl(state: string, redirectUri: string) {
     const p = new URLSearchParams({ client_id: this.appId, redirect_uri: redirectUri, state, scope: 'public_profile,email,user_friends' });
-    return `https://www.facebook.com/v21.0/dialog/oauth?${p}`;
+    return `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth?${p}`;
   }
 
   async exchange(code: string, redirectUri: string): Promise<OAuthProfile> {

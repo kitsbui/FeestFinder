@@ -4,8 +4,8 @@ import { signInWith, watch } from '../checks.ts';
 /*
  * The Console's organisers and venues (festfinder-web/src/kd/console/organizers, venues),
  * signed in as the demo admin. What these checks leave in the shared database: a contact name
- * and two members on Sunside Club, a new organiser, a new venue, and one listing without a pin
- * linked to SECC.
+ * and two members on Sunside Club, its Instagram link (the listings it imported are taken down),
+ * a new organiser, a new venue, and one listing without a pin linked to SECC.
  */
 
 const ADMIN = { identifier: 'admin@feestfinder.com', password: 'festfinder-admin' };
@@ -67,6 +67,42 @@ test.describe('organisers and venues', () => {
     await expect(page).not.toHaveURL(/id=/);
     await page.getByRole('row', { name: /Sunside Club/ }).click();
     await expect(page.getByRole('dialog', { name: 'Sunside Club' })).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test('organisers: an Instagram link, its new posts and a pasted caption go to the review queue', async ({ page }) => {
+    const id = await orgId(page, 'Sunside Club');
+    const problems = await open(page, '/console/organizers?id=' + id);
+    const drawer = page.getByRole('dialog', { name: 'Sunside Club' });
+    await drawer.getByRole('tab', { name: 'Hồ sơ' }).click();
+    await drawer.getByLabel('Link Instagram', { exact: true }).fill('https://www.instagram.com/sunsideclub/');
+    await drawer.getByRole('button', { name: 'Lưu hồ sơ' }).click();
+    await expect(drawer.getByRole('link', { name: '@sunsideclub' })).toBeVisible();
+
+    // The screen tests' network gives every handle the same five posts (fakeGraph in services/meta.ts).
+    const filed: string[] = [];
+    const run = async (button: string) => {
+      const [res] = await Promise.all([
+        page.waitForResponse((r) => r.url().endsWith('/instagram-import') && r.request().method() === 'POST'),
+        drawer.getByRole('button', { name: button, exact: true }).click(),
+      ]);
+      filed.push(...((await res.json()).created as { id: string }[]).map((e) => e.id));
+    };
+    await run('Nhập bài mới');
+    await expect(drawer.getByText('Mới 3 · Đã có 0 · Cần nhập tay 1 · Bỏ qua 1')).toBeVisible();
+    await expect(drawer.getByRole('link', { name: 'DEEP HOUSE SUNDAY' })).toHaveAttribute('href', /\/console\?id=/);
+    await expect(drawer.getByRole('link', { name: 'Thứ không khớp ngày' })).toHaveAttribute('href', 'https://www.instagram.com/p/FIXTURE1005/');
+    await run('Nhập bài mới');
+    await expect(drawer.getByText(/^Mới 0 · /)).toBeVisible();
+
+    await drawer.getByText('Dán caption').click();
+    await drawer.getByLabel('Caption').fill('SUNSIDE SUNSET SESSION - SAT 28.11 - 16:00');
+    await run('Nhập');
+    await expect(drawer.getByRole('link', { name: 'SUNSIDE SUNSET SESSION' })).toBeVisible();
+
+    // The queue stays as the checks after this one expect it.
+    expect(filed).toHaveLength(4);
+    for (const e of filed) expect((await page.request.post(`/admin/events/${e}/status`, { data: { action: 'take_down' } })).ok()).toBe(true);
     expect(problems).toEqual([]);
   });
 

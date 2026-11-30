@@ -7,13 +7,29 @@
  * "Thêm vào MH chính" on an iPhone; "Mở trong Safari" inside another app's browser.
  */
 import { useEffect, useState } from 'react';
-import { CaretRightIcon, CheckIcon, DotsThreeVerticalIcon, ExportIcon, PlusSquareIcon, XIcon } from '@phosphor-icons/react/ssr';
+import { CaretRightIcon, CheckIcon, DotsThreeIcon, DotsThreeVerticalIcon, ExportIcon, PlusSquareIcon, XIcon } from '@phosphor-icons/react/ssr';
 import { FF } from '@/runtime/ff';
 import { canPromptInstall, promptInstall } from '@/runtime/pwa';
 import { pick, type Lang } from '../copy';
-import { Button } from './actions';
-import { dismissStrip, isInstalled, platformOf, type Platform } from './install-gate';
+import { Button, LinkButton } from './actions';
+import { dismissStrip, isInstalled } from './install-gate';
 import { Sheet } from './sheet';
+
+export type Platform = 'ios' | 'ios-chrome' | 'ios-webview' | 'android' | 'android-webview' | 'desktop';
+
+/** The browsers inside Zalo, Facebook, Messenger, Instagram, TikTok and the like: none of them installs. */
+const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|Zalo|Line\/|Messenger|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter|GSA\//i;
+
+/** Which steps fit this browser. */
+export function platformOf(ua: string): Platform {
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
+  if (ios) return IN_APP.test(ua) ? 'ios-webview' : /CriOS|FxiOS|EdgiOS/.test(ua) ? 'ios-chrome' : 'ios';
+  if (/Android/.test(ua)) return IN_APP.test(ua) || /; wv\)/.test(ua) ? 'android-webview' : 'android';
+  return 'desktop';
+}
+
+/** Safari's own version ("Version/26.0"): from 26 the Share button sits behind "•••". */
+export const safariVersion = (ua: string) => Number(/Version\/(\d+)/.exec(ua)?.[1] ?? 0);
 
 const COPY = {
   title: { en: 'Install FeestFinder', vi: 'Cài FeestFinder' },
@@ -22,11 +38,16 @@ const COPY = {
   installed: { en: 'Installed', vi: 'Đã cài' },
   dismiss: { en: 'Not now', vi: 'Để sau' },
   close: { en: 'Close', vi: 'Đóng' },
-  iosShare: { en: 'Tap Share in the bar below', vi: 'Bấm Chia sẻ ở thanh dưới' },
-  iosAdd: { en: 'Choose “Add to Home Screen”', vi: 'Chọn “Thêm vào MH chính”' },
+  iosShare: { en: 'Tap Share', vi: 'Bấm Chia sẻ' },
+  iosMore: { en: 'Tap ••• then Share', vi: 'Bấm ••• rồi Chia sẻ' },
+  iosChromeShare: { en: 'Tap Share in the address bar', vi: 'Bấm Chia sẻ trên thanh địa chỉ' },
+  iosAdd: { en: 'Choose “Add to Home Screen” (scroll down if you don’t see it)', vi: 'Chọn “Thêm vào MH chính” (kéo xuống nếu chưa thấy)' },
   add: { en: 'Tap Add', vi: 'Bấm Thêm' },
   androidMenu: { en: 'Tap ⋮ at the top', vi: 'Bấm ⋮ ở góc trên' },
   androidAdd: { en: 'Choose “Add to Home screen”', vi: 'Chọn “Thêm vào màn hình chính”' },
+  androidInstall: { en: 'Tap Install', vi: 'Bấm Cài đặt' },
+  androidWebview: { en: 'Open in Chrome to install', vi: 'Mở trong Chrome để cài' },
+  openChrome: { en: 'Open in Chrome', vi: 'Mở trong Chrome' },
   desktopMenu: { en: 'Open the browser’s menu', vi: 'Mở menu của trình duyệt' },
   desktopAdd: { en: 'Choose “Install FeestFinder”', vi: 'Chọn “Cài đặt FeestFinder”' },
   webview: { en: 'Open in Safari to install', vi: 'Mở trong Safari để cài' },
@@ -48,15 +69,24 @@ export function useInstall() {
 
 export function InstallSheet({ lang, platform, onClose }: { lang: Lang; platform: Platform; onClose: () => void }) {
   const T = pick(COPY, lang);
-  const steps = platform === 'ios'
-    ? [[ExportIcon, T.iosShare], [PlusSquareIcon, T.iosAdd], [CheckIcon, T.add]] as const
-    : platform === 'android'
-      ? [[DotsThreeVerticalIcon, T.androidMenu], [PlusSquareIcon, T.androidAdd], [CheckIcon, T.add]] as const
-      : [[DotsThreeVerticalIcon, T.desktopMenu], [PlusSquareIcon, T.desktopAdd], [CheckIcon, T.add]] as const;
+  const steps: [typeof ExportIcon, string][] = platform === 'ios'
+    ? [safariVersion(navigator.userAgent) >= 26 ? [DotsThreeIcon, T.iosMore] : [ExportIcon, T.iosShare], [PlusSquareIcon, T.iosAdd], [CheckIcon, T.add]]
+    : platform === 'ios-chrome'
+      ? [[ExportIcon, T.iosChromeShare], [PlusSquareIcon, T.iosAdd], [CheckIcon, T.add]]
+      : platform === 'android'
+        ? [[DotsThreeVerticalIcon, T.androidMenu], [PlusSquareIcon, T.androidAdd], [CheckIcon, T.androidInstall]]
+        : [[DotsThreeVerticalIcon, T.desktopMenu], [PlusSquareIcon, T.desktopAdd], [CheckIcon, T.add]];
+  // An app's own browser cannot install: Chrome opens the same page (Android's intent link).
+  const inChrome = typeof location === 'undefined' ? '' : `intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end`;
   return (
     <Sheet title={T.title} closeLabel={T.close} onClose={onClose}>
       {platform === 'ios-webview' ? (
         <p className="kd-t pb-4">{T.webview}</p>
+      ) : platform === 'android-webview' ? (
+        <div className="flex flex-col items-start gap-3 pb-4">
+          <p className="kd-t">{T.androidWebview}</p>
+          <LinkButton href={inChrome} external tone="acc">{T.openChrome}</LinkButton>
+        </div>
       ) : (
         <ol className="flex flex-col gap-3 pb-4">
           {steps.map(([Icon, text], i) => (

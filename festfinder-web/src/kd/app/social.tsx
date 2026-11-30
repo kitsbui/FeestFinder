@@ -10,7 +10,7 @@ import { FF } from '@/runtime/ff';
 import { fill, pick, type Lang, type Pair, tx } from '../copy';
 import { cx } from '../cx';
 import { dayMonth, money } from '../format';
-import { useKd } from '../runtime';
+import { offerInstall, useKd } from '../runtime';
 import { Button, IconButton } from '../ui/actions';
 import { Input, Option, Segmented } from '../ui/forms';
 import { Accordion, Avatar, Card as Panel, Status } from '../ui/parts';
@@ -109,7 +109,7 @@ function PlanBody({ lang, ev }: { lang: Lang; ev: EventDetail }) {
           </ul>
           {me && !me.owner ? (
             <div className="grid grid-cols-2 gap-2">
-              <Button tone={me.status === 'going' ? 'acc' : 'default'} onClick={() => act(async () => { const out = await FF.post('/plans/' + plan.id + '/respond', { status: 'going' }); kd.askShare(); return out; })}>{T.imGoing}</Button>
+              <Button tone={me.status === 'going' ? 'acc' : 'default'} onClick={() => { offerInstall(); void act(async () => { const out = await FF.post('/plans/' + plan.id + '/respond', { status: 'going' }); kd.askShare(); return out; }); }}>{T.imGoing}</Button>
               <Button tone="ghost" onClick={() => act(() => FF.post('/plans/' + plan.id + '/respond', { status: 'declined' }))}>{T.notGoing}</Button>
             </div>
           ) : null}

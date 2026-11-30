@@ -9,12 +9,10 @@ let vapidKey: string | null | undefined;
 /** The browser's own install prompt (Chrome, Edge, Samsung Internet), kept until a tap asks for it. */
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 type WithPrompt = Window & { __ffInstall?: InstallPrompt | null };
-/** The prompt the head's line kept (kd/ui/worker.tsx InstallCapture), or one that comes later. */
-let deferred: InstallPrompt | null = typeof window !== 'undefined' ? (window as WithPrompt).__ffInstall ?? null : null;
+/** The prompt the head's line keeps (kd/ui/worker.tsx InstallCapture); kd/runtime.tsx's offerInstall may use it first. */
+const kept = () => (typeof window !== 'undefined' ? (window as WithPrompt).__ffInstall ?? null : null);
 if (typeof window !== 'undefined') {
-  window.addEventListener('ff:installable', () => { deferred = (window as WithPrompt).__ffInstall ?? deferred; });
   window.addEventListener('appinstalled', () => {
-    deferred = null;
     (window as WithPrompt).__ffInstall = null;
     try { localStorage.setItem('ff:installed', '1'); } catch { /* storage blocked */ }
     FF.track('install', { kind: 'appinstalled' });
@@ -23,13 +21,12 @@ if (typeof window !== 'undefined') {
 }
 
 /** Whether the browser will show its own install prompt on a tap. */
-export const canPromptInstall = () => !!(deferred ?? (window as WithPrompt).__ffInstall);
+export const canPromptInstall = () => !!kept();
 
 /** Shows the browser's install prompt; false when it has none (the steps sheet then). */
 export async function promptInstall(): Promise<boolean> {
-  const p = deferred ?? (window as WithPrompt).__ffInstall ?? null;
+  const p = kept();
   if (!p) return false;
-  deferred = null;
   (window as WithPrompt).__ffInstall = null;
   FF.track('install_prompt', { kind: 'native' });
   await p.prompt();

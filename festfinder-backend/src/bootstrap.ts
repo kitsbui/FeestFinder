@@ -23,6 +23,8 @@ import { fakeAudio, fetchAudio } from './services/audio.ts';
 import { fakeOembed, fetchOembed } from './services/mixes.ts';
 import { logShipper } from './services/remote-logs.ts';
 import { appendAudit } from './services/audit.ts';
+import { fakeGraph, fetchGraph } from './services/meta.ts';
+import { ClaudeCaptions } from './services/ingest/extract.ts';
 
 /** Wires real dependencies from configuration. Tests build their own Ctx instead. */
 export async function createContext(config: Config): Promise<Ctx> {
@@ -112,6 +114,8 @@ export async function createContext(config: Config): Promise<Ctx> {
     imageCdn: imageCdnFrom(config, log),
     oembed: config.fakeRemoteMedia ? fakeOembed : fetchOembed,
     fetchAudio: config.fakeRemoteMedia ? fakeAudio : fetchAudio,
+    fetchGraph: config.fakeRemoteMedia ? fakeGraph : fetchGraph,
+    captions: hasAnthropic && !config.fakeRemoteMedia ? new ClaudeCaptions(config.anthropicModel) : null,
     oauth: { google: googleOAuth(), fb: oauthFor('fb'), ig: oauthFor('ig'), tiktok: process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET ? new TikTokOAuth(process.env.TIKTOK_CLIENT_KEY, process.env.TIKTOK_CLIENT_SECRET) : null },
     checkLink,
     log,

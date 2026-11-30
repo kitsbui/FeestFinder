@@ -23,9 +23,10 @@ export function Worker() {
 
 /**
  * Chrome's install prompt can come before any of the install code has loaded: this line in the
- * head keeps it (window.__ffInstall) for kd/ui/install.tsx and runtime/pwa.ts.
+ * head keeps it (window.__ffInstall) for kd/ui/install.tsx and runtime/pwa.ts. Chrome offers it only
+ * while the app is not installed, so it also forgets an install that was removed (ui/install-gate.ts).
  */
-const CAPTURE = "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__ffInstall=e;dispatchEvent(new Event('ff:installable'))});";
+const CAPTURE = "addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__ffInstall=e;try{localStorage.removeItem('ff:installed')}catch(x){}dispatchEvent(new Event('ff:installable'))});";
 export function InstallCapture() {
   return <script dangerouslySetInnerHTML={{ __html: CAPTURE }} />;
 }

@@ -20,6 +20,7 @@ import { MockOAuth } from '../src/services/oauth.ts';
 import { DisabledPrefill, type PrefillGenerator } from '../src/services/prefill.ts';
 import type { PageFetcher } from '../src/services/fetchpage.ts';
 import type { IngestIO } from '../src/services/ingest/types.ts';
+import { fakeGraph, type GraphFetcher } from '../src/services/meta.ts';
 
 /** Monday 14 September 2026, 10:00 in Ho Chi Minh City — "today" in the design prototypes. */
 export const PROTOTYPE_NOW = '2026-09-14T10:00:00+07:00';
@@ -48,7 +49,7 @@ async function freshDatabaseUrl(): Promise<string | null> {
  * A test API on a fresh database. With `seed: false` the database has the migrations only,
  * the way production starts; otherwise it holds the demo data from fixtures/seed.ts.
  */
-export async function setup(opts: { now?: string; guide?: GuideGenerator; translator?: Translator; digester?: NewsDigester; chartFetch?: ChartFetch; prefill?: PrefillGenerator; fetchPage?: PageFetcher; fetchImage?: ImageFetcher; fetchImageFull?: ImageFetcher; oembed?: OembedFetcher; checkLink?: Ctx['checkLink']; ingestIO?: () => IngestIO; analytics?: Analytics; errors?: ErrorReporter; config?: Partial<Config>; seed?: boolean } = {}) {
+export async function setup(opts: { now?: string; guide?: GuideGenerator; translator?: Translator; digester?: NewsDigester; chartFetch?: ChartFetch; prefill?: PrefillGenerator; fetchPage?: PageFetcher; fetchImage?: ImageFetcher; fetchImageFull?: ImageFetcher; oembed?: OembedFetcher; checkLink?: Ctx['checkLink']; ingestIO?: () => IngestIO; fetchGraph?: GraphFetcher; analytics?: Analytics; errors?: ErrorReporter; config?: Partial<Config>; seed?: boolean } = {}) {
   const clock = fixedClock(opts.now ?? PROTOTYPE_NOW);
   const config = loadConfig({
     env: 'test', databaseUrl: await freshDatabaseUrl(), pgliteDir: 'memory://', jobsEnabled: false, exposeDevCodes: true, linkChecksEnabled: false,
@@ -77,6 +78,8 @@ export async function setup(opts: { now?: string; guide?: GuideGenerator; transl
     fetchImageFull: opts.fetchImageFull ?? (async () => { throw new Error('no network in tests'); }),
     oembed: opts.oembed ?? fakeOembed,
     fetchAudio: fakeAudio,
+    fetchGraph: opts.fetchGraph ?? fakeGraph,
+    captions: null,
     oauth: { google: new MockOAuth('google'), fb: new MockOAuth('fb'), ig: new MockOAuth('ig'), tiktok: new MockOAuth('tiktok') },
     checkLink: opts.checkLink ?? (async () => 'ok'),
     // The tests never reach the internet: without fixtures, ingestion has nothing to read.

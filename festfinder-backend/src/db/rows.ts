@@ -599,6 +599,7 @@ export interface Rows {
     last_seen_at: Date;
     published_at: Date | null;
     added_by: string | null;
+    evidence: string | null;
   };
   event_updates: {
     id: string;

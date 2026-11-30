@@ -6,7 +6,7 @@ import { badRequest, conflict, notFound } from '../../lib/errors.ts';
 import { L } from '../../lib/i18n.ts';
 import { initialsOf, isEmail, normalizeEmail, slugify } from '../../lib/contact.ts';
 import { randomCode } from '../../lib/crypto.ts';
-import { ORGANIZER_TYPE, type OrganizerType } from '../../lib/network.ts';
+import { ARTIST_LINK, ORGANIZER_TYPE, type OrganizerType } from '../../lib/network.ts';
 import { vnDate } from '../../lib/time.ts';
 import { localized, parse, uuid } from '../../lib/validate.ts';
 import { requireAdmin } from '../../http/guards.ts';
@@ -14,6 +14,8 @@ import { appendAudit } from '../../services/audit.ts';
 import { notifyOrganizer } from '../../services/notify.ts';
 import { activateRole } from '../../services/roles.ts';
 import { imageChange } from '../../services/remote-images.ts';
+import { cleanOrgLinks } from '../../services/organizers.ts';
+import { importInstagram, importState } from '../../services/ingest/instagram.ts';
 import { STATUS_LABEL } from '../organizer/events.ts';
 
 import { ORG_TYPES, ARTS, short, actorOf } from './ops-shared.ts';
@@ -44,7 +46,7 @@ export default async function adminOrganizerRoutes(app: FastifyInstance) {
     return {
       id: o.id, slug: o.slug, name: o.name, initials: o.initials, type: o.type, typeLabel: ORG_TYPES[o.type], bio: o.bio, art: o.art, logoUrl: o.logo_url,
       website: o.website, legalName: o.legal_name, taxCode: o.tax_code, address: o.address, email: o.email, hotline: o.hotline, zalo: o.zalo,
-      contactName: o.contact_name, contactRole: o.contact_role, since: o.since_year, followers: o.followers_count, createdAt: o.created_at,
+      contactName: o.contact_name, contactRole: o.contact_role, since: o.since_year, followers: o.followers_count, createdAt: o.created_at, instagram: o.links?.instagram ?? null,
       state: o.verification_state, docs: { id: o.doc_id, tax: o.doc_tax, bank: o.doc_bank }, strikes: o.strikes, suspended: !!o.suspended_at, suspendedAt: o.suspended_at,
       bank: o.bank_account_no ? { bin: o.bank_bin, bankName: o.bank_name, accountNo: o.bank_account_no, accountName: o.bank_account_name, verified: o.bank_verified, addedAt: o.bank_added_at } : null,
       members: members.map((m) => ({ id: m.id, name: m.name, email: m.email, phone: m.phone, role: m.role, lastActiveAt: m.last_active_at, hasPassword: m.has_password })),
@@ -68,7 +70,7 @@ export default async function adminOrganizerRoutes(app: FastifyInstance) {
     // A link, checked when it changes (services/remote-images.ts): an organiser's logo is not uploaded.
     logoUrl: z.string().max(2048).nullable(), website: z.string().url().nullable().or(z.literal('')), legalName: z.string().max(160),
     taxCode: z.string().max(20), address: z.string().max(240), email: z.string().max(200), hotline: z.string().max(30),
-    zalo: z.string().max(80), contactName: z.string().max(80), contactRole: z.string().max(80),
+    zalo: z.string().max(80), contactName: z.string().max(80), contactRole: z.string().max(80), instagram: z.string().max(500),
   }).partial();
 
   const PROFILE_COLUMNS: Record<string, string> = {
@@ -135,6 +137,12 @@ export default async function adminOrganizerRoutes(app: FastifyInstance) {
       const old = await one<any>(q, 'select * from organizers where id = $1 for update', [id]);
       if (!old) throw notFound();
       const set = profileSet(body, logo);
+      // The Instagram link the import reads (services/ingest/instagram.ts), kept with the organiser's other links.
+      if (body.instagram !== undefined && (body.instagram.trim() || null) !== (old.links?.instagram ?? null)) {
+        const out = cleanOrgLinks(old.links, { instagram: body.instagram.trim() || null });
+        if ('bad' in out) throw badRequest('invalid_link', L(`That is not an ${ARTIST_LINK.label.instagram.en} link`, `Đây không phải link ${ARTIST_LINK.label.instagram.vi}`), { kind: 'instagram' });
+        set.links = json(out.links);
+      }
       const keys = Object.keys(set);
       if (!keys.length) return;
       await q.query(`update organizers set ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} where id = $1`, [id, ...keys.map((k) => set[k])]);
@@ -209,4 +217,24 @@ export default async function adminOrganizerRoutes(app: FastifyInstance) {
     return { ok: true, message: L('Removed from the team', 'Đã gỡ khỏi nhóm') };
   });
 
+  // ---- Instagram import (services/ingest/instagram.ts) ----
+
+  app.get<{ Params: { id: string } }>('/admin/organizers/:id/instagram-import', async (req) => {
+    requireAdmin(req);
+    return importState(ctx, parse(uuid, req.params.id));
+  });
+
+  const ImportInput = z.object({
+    posts: z.array(z.object({
+      caption: z.string().trim().min(1).max(5000),
+      url: z.string().url().startsWith('https://').max(500).optional(),
+      postedAt: z.string().datetime({ offset: true }).optional(),
+    })).min(1).max(25).optional(),
+  });
+
+  app.post<{ Params: { id: string } }>('/admin/organizers/:id/instagram-import', async (req) => {
+    const s = requireAdmin(req);
+    const body = parse(ImportInput, req.body ?? {});
+    return importInstagram(ctx, parse(uuid, req.params.id), s, body.posts);
+  });
 }

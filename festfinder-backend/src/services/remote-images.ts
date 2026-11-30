@@ -301,7 +301,7 @@ export function uploadKeyOf(ctx: Ctx, link: string): string | null {
 type Sharp = typeof import('sharp').default;
 let sharpLib: Promise<Sharp> | null = null;
 /** sharp, loaded with the first picture resized: the API starts without libvips. */
-function loadSharp(): Promise<Sharp> {
+export function loadSharp(): Promise<Sharp> {
   sharpLib ??= import('sharp').then(({ default: sharp }) => {
     // Every picture is read once per box and then kept by the CDN: nothing to gain from libvips' cache.
     sharp.cache(false);

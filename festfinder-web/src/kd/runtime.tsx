@@ -21,6 +21,22 @@ const SignInSheet = dynamic(() => import('./sign-in').then((m) => m.SignInSheet)
 const RolePicker = dynamic(() => import('./role-picker').then((m) => m.RolePicker), { ssr: false });
 const ShareAsk = dynamic(() => import('./ui/share-ask').then((m) => m.ShareAsk), { ssr: false });
 
+/**
+ * Chrome's install prompt, once per device, right after the first night saved or the first "going"
+ * (owner, 2026-11-08): it needs the tap that saved, so it is called inside it. Elsewhere (Safari,
+ * an app's browser, already installed) Chrome has no prompt and nothing happens.
+ */
+export function offerInstall() {
+  const w = window as Window & { __ffInstall?: { prompt: () => Promise<void> } | null };
+  const p = w.__ffInstall;
+  try {
+    if (!p || localStorage.getItem('ff:install-offered')) return;
+    localStorage.setItem('ff:install-offered', '1');
+  } catch { return; }
+  w.__ffInstall = null;
+  p.prompt().catch(() => { /* already shown */ });
+}
+
 /** Nights saved on this device before signing in (design v2 phase 11): moved to the account at sign-in. */
 const DEVICE_SAVES = 'ff:saves';
 export function deviceSaves(): string[] {
@@ -237,6 +253,7 @@ export function KdProvider({ lang, children }: { lang: Lang; children: ReactNode
   }, [session, askShare]);
 
   const toggleSave = useCallback(async (id: string) => {
+    if (!saved.has(id)) offerInstall();
     // Signed out, a heart saves on this device (owner, 2026-10-18); signing in moves it to the account.
     const s = session === undefined ? await ready.current!.promise : session;
     if (!s?.user) {

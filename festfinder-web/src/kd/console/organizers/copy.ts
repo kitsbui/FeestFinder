@@ -128,4 +128,23 @@ export const ORGS = {
   create: { en: 'Create organiser', vi: 'Tạo nhà tổ chức' },
   cancel: { en: 'Cancel', vi: 'Huỷ' },
   namePh: { en: 'e.g. Neon District', vi: 'vd: Neon District' },
+
+  // instagram import
+  instagram: { en: 'Instagram', vi: 'Instagram' },
+  igLink: { en: 'Instagram link', vi: 'Link Instagram' },
+  igNoHandle: { en: 'No Instagram link on this organiser.', vi: 'Nhà tổ chức này chưa có link Instagram.' },
+  igImport: { en: 'Import new posts', vi: 'Nhập bài mới' },
+  igImporting: { en: 'Importing…', vi: 'Đang nhập…' },
+  igResult: { en: 'New {created} · Already listed {merged} · To enter by hand {manual} · Skipped {skipped}', vi: 'Mới {created} · Đã có {merged} · Cần nhập tay {manual} · Bỏ qua {skipped}' },
+  igOpenQueue: { en: 'Open the queue', vi: 'Mở hàng duyệt' },
+  igLastRun: { en: 'Last import: {time} · {by}', vi: 'Lần nhập gần nhất: {time} · {by}' },
+  igPaste: { en: 'Paste captions', vi: 'Dán caption' },
+  igCaption: { en: 'Caption', vi: 'Caption' },
+  igUrl: { en: 'Post link', vi: 'Link bài' },
+  igAddMore: { en: 'Add a post', vi: 'Thêm bài' },
+  igSubmit: { en: 'Import', vi: 'Nhập' },
+  igDuplicate: { en: 'Possible duplicate', vi: 'Có thể trùng' },
+  igNoDate: { en: 'No date found', vi: 'Không thấy ngày' },
+  igNoTitle: { en: 'No event name found', vi: 'Không thấy tên sự kiện' },
+  igWeekdayMismatch: { en: 'Weekday does not match the date', vi: 'Thứ không khớp ngày' },
 } satisfies Dict;

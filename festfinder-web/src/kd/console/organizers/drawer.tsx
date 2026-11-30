@@ -19,13 +19,14 @@ import { Tabs } from '../../ui/shell';
 import { act, ago, Drawer, Empty, ErrorBox, Field, KV, Loading, Pill, stamp, useAsk, useLoad, useOptions } from '../kit';
 import { useConsole } from '../root';
 import { ORGS } from './copy';
+import { InstagramImport } from './instagram';
 import { StatePill, type OrgState } from './parts';
 
 interface Member { id: string; name: string | null; email: string | null; phone: string | null; role: 'owner' | 'manager'; lastActiveAt: string | null; hasPassword: boolean }
 interface Listing { id: string; slug: string; title: string; status: string; statusLabel: Pair | null; startsOn: string | null; genre: string | null }
 export interface OrgDetail {
   id: string; slug: string; name: string; type: string; typeLabel: Pair | null; bio: Pair | null; logoUrl: string | null;
-  website: string | null; legalName: string | null; taxCode: string | null; address: string | null; email: string | null; hotline: string | null; zalo: string | null;
+  website: string | null; legalName: string | null; taxCode: string | null; address: string | null; email: string | null; hotline: string | null; zalo: string | null; instagram: string | null;
   contactName: string | null; contactRole: string | null; since: number | null; followers: number;
   state: OrgState; docs: { id: boolean; tax: boolean; bank: boolean }; strikes: number; suspended: boolean; suspendedAt: string | null;
   bank: { bin: string | null; bankName: string | null; accountNo: string; accountName: string | null; verified: boolean; addedAt: string | null } | null;
@@ -82,7 +83,7 @@ export function OrganizerDrawer({ id, onClose, onChanged }: { id: string; onClos
             ]}
           />
           {tab === 'verify' ? <Verification o={o} lang={lang} onChanged={changed} /> : null}
-          {tab === 'profile' ? <ProfileForm key={o.name + o.type + (o.logoUrl ?? '')} o={o} lang={lang} onChanged={changed} /> : null}
+          {tab === 'profile' ? <><ProfileForm key={o.name + o.type + (o.logoUrl ?? '')} o={o} lang={lang} onChanged={changed} /><InstagramImport key={o.instagram ?? ''} orgId={o.id} lang={lang} /></> : null}
           {tab === 'team' ? <Team o={o} lang={lang} onChanged={changed} /> : null}
           {tab === 'listings' ? <Listings o={o} lang={lang} /> : null}
         </>
@@ -201,7 +202,7 @@ function ProfileForm({ o, lang, onChanged }: { o: OrgDetail; lang: Lang; onChang
   const opts = useOptions();
   const init = () => ({
     name: o.name ?? '', type: o.type, logoUrl: o.logoUrl ?? '', bioVi: o.bio?.vi ?? '', bioEn: o.bio?.en ?? '', website: o.website ?? '', legalName: o.legalName ?? '',
-    taxCode: o.taxCode ?? '', address: o.address ?? '', email: o.email ?? '', hotline: o.hotline ?? '', zalo: o.zalo ?? '', contactName: o.contactName ?? '', contactRole: o.contactRole ?? '',
+    taxCode: o.taxCode ?? '', address: o.address ?? '', email: o.email ?? '', hotline: o.hotline ?? '', zalo: o.zalo ?? '', contactName: o.contactName ?? '', contactRole: o.contactRole ?? '', instagram: o.instagram ?? '',
   });
   const [f, setF] = useState(init);
   const [busy, setBusy] = useState(false);
@@ -240,6 +241,7 @@ function ProfileForm({ o, lang, onChanged }: { o: OrgDetail; lang: Lang; onChang
       <Field label={T.email} htmlFor="org-email"><Input id="org-email" type="email" value={f.email} onChange={set('email')} /></Field>
       <Field label={T.hotline} htmlFor="org-hotline"><Input id="org-hotline" inputMode="tel" value={f.hotline} onChange={set('hotline')} /></Field>
       <Field label={T.zalo} htmlFor="org-zalo"><Input id="org-zalo" value={f.zalo} onChange={set('zalo')} /></Field>
+      <Field label={T.igLink} htmlFor="org-instagram"><Input id="org-instagram" inputMode="url" value={f.instagram} onChange={set('instagram')} placeholder="https://www.instagram.com/…" /></Field>
       <Field label={T.contactName} htmlFor="org-contact"><Input id="org-contact" value={f.contactName} onChange={set('contactName')} /></Field>
       <Field label={T.contactRole} htmlFor="org-contact-role"><Input id="org-contact-role" value={f.contactRole} onChange={set('contactRole')} /></Field>
       <div className="flex justify-end tab:col-span-2">
