@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `npm run cf:preview` (the site in Wrangler's local Workers runtime), with
+# the API running on this machine (bash scripts/preview.sh, or npm run dev in festfinder-backend).
+FF_API_ORIGIN=http://localhost:4300
+SITE_URL=http://localhost:8787

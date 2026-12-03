@@ -171,6 +171,12 @@ export interface Config {
    */
   imgPurge: { token: string; teamId: string | null; projects: string[] } | null;
   /**
+   * Cloudflare's purge by cache tag, for the /img copies the API's Worker keeps in Cloudflare's
+   * cache (cloudflare/src/worker.ts, services/image-cdn.ts): CLOUDFLARE_ZONE_ID (feestfinder.com's
+   * zone) and CLOUDFLARE_PURGE_TOKEN (an API token with Zone → Cache Purge on it).
+   */
+  cfPurge: { zoneId: string; token: string } | null;
+  /**
    * The public origin a cover that goes live is resized through ahead of its first visitor
    * (services/image-cdn.ts): PUBLIC_BASE_URL in production when it is an https site, never in
    * development or the tests; IMG_WARM=0 turns it off.
@@ -271,6 +277,9 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
         teamId: (process.env.VERCEL_TEAM_ID ?? '').trim() || null,
         projects: str('VERCEL_PURGE_PROJECTS', 'feestfinder-web').split(',').map((p) => p.trim()).filter(Boolean),
       }
+      : null,
+    cfPurge: (process.env.CLOUDFLARE_ZONE_ID ?? '').trim() && (process.env.CLOUDFLARE_PURGE_TOKEN ?? '').trim()
+      ? { zoneId: process.env.CLOUDFLARE_ZONE_ID!.trim(), token: process.env.CLOUDFLARE_PURGE_TOKEN!.trim() }
       : null,
     imgWarmOrigin: prod && bool('IMG_WARM', true) ? httpsOrigin(publicBaseUrl) : null,
     s3:process.env.S3_BUCKET

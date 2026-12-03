@@ -1,0 +1,19 @@
+# What `docker build` (festfinder-backend/Dockerfile, from the repository's root) never needs.
+**/node_modules
+**/.env
+**/.dev.vars*
+**/.data
+**/.uploads
+**/.wrangler
+**/.open-next
+**/.next
+**/test-results
+**/playwright-report
+.git
+.preview
+festfinder-web
+docs
+festfinder-backend/test
+festfinder-backend/e2e
+festfinder-backend/tools
+festfinder-backend/cloudflare

@@ -1,0 +1,22 @@
+{
+  "name": "festfinder-api-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Worker in front of the FeestFinder API's Cloudflare Container: it starts the container, forwards each request to it and keeps the public reads and resized pictures in Cloudflare's cache",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/containers": "^0.3.7",
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.170.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261129.1": true
+  }
+}

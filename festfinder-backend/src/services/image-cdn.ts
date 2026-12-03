@@ -50,14 +50,25 @@ export const WARM_BOXES: [number, ImgShape][] = [[640, 'wide'], [828, 'wide'], [
 /** The /img paths warmed for a stored link. */
 export const warmPaths = (link: string): string[] => WARM_BOXES.map(([w, s]) => `/img/${w}x${imgHeight(w, s)}/${imgKey(link)}.webp`);
 
-/** What production has: the runtime's purge of this project, Vercel's REST API for the others, and the public origin. */
+/** What production has: the runtime's purge of this project, Vercel's REST API for the others, Cloudflare's purge by tag, and the public origin. */
 export function imageCdnFrom(config: Config, log: (msg: string) => void): ImageCdn {
   const onVercel = !!process.env.VERCEL;
   const rest = config.imgPurge;
-  const purge = onVercel || rest
+  const cf = config.cfPurge;
+  const purge = onVercel || rest || cf
     ? async (tags: string[]) => {
       // This deployment's own CDN: a no-op outside a Vercel function.
       if (onVercel) await dangerouslyDeleteByTag(tags);
+      // Cloudflare's cache, where the API's Worker keeps /img copies with their tag as Cache-Tag.
+      if (cf) {
+        const res = await fetch(`https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(cf.zoneId)}/purge_cache`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${cf.token}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ tags }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (!res.ok) throw new Error(`Cloudflare refused the purge: ${res.status} ${(await res.text()).slice(0, 200)}`);
+      }
       for (const project of rest?.projects ?? []) {
         const q = new URLSearchParams({ projectIdOrName: project, ...(rest!.teamId ? { teamId: rest!.teamId } : {}) });
         const res = await fetch(`https://api.vercel.com/v1/edge-cache/dangerously-delete-by-tags?${q}`, {
@@ -79,7 +90,7 @@ export function imageCdnFrom(config: Config, log: (msg: string) => void): ImageC
       if (res.status >= 400) throw new Error(`${res.status}`);
     }
     : null;
-  if (config.env === 'production' && !rest) log('note: VERCEL_PURGE_TOKEN is not set, so a taken-down picture stays in the web app\'s CDN until its copy expires');
+  if (config.env === 'production' && !rest && !cf) log('note: neither VERCEL_PURGE_TOKEN nor CLOUDFLARE_PURGE_TOKEN is set, so a taken-down picture stays in the web app\'s CDN until its copy expires');
   return { purge, warm };
 }
 
