@@ -37,7 +37,7 @@
   ],
   "d1_databases": [
     // revalidatePath's tags. Create it once (npx wrangler d1 create feestfinder-web-tags) and paste its id here.
-    { "binding": "NEXT_TAG_CACHE_D1", "database_name": "feestfinder-web-tags", "database_id": "REPLACE_WITH_D1_DATABASE_ID" }
+    { "binding": "NEXT_TAG_CACHE_D1", "database_name": "feestfinder-web-tags", "database_id": "6c931702-109f-487b-b5d8-6d311ba3afcc" }
   ],
   "durable_objects": {
     "bindings": [
