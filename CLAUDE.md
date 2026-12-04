@@ -95,6 +95,7 @@ Outside development, the `/ui` URLs in CSS carry `?v=<content hash>`:
 - pg_cron calls `POST https://feestfinder.com/internal/jobs` every minute; the web proxy forwards it with its `Authorization`.
 - There is no way back to the API's old screens: they were removed on 2026-10-09. To undo a bad web release, promote an earlier `feestfinder-web` deployment in Vercel (Instant Rollback).
 - Secrets, such as `GOOGLE_CLIENT_SECRET`, are entered by the user in Vercel.
+- The move to Cloudflare is prepared, not live (owner, 2026-12-03): the site as the Worker `feestfinder-web` (OpenNext: `festfinder-web/wrangler.jsonc`, `open-next.config.ts`, `public/_headers`; Next pinned `~16.4.6` for OpenNext), the API as a Cloudflare Container (`festfinder-backend/Dockerfile`) behind the Worker `feestfinder-api` (`festfinder-backend/cloudflare/`), deployed by hand from `.github/workflows/cloudflare.yml`. The steps, DNS and cutover are in `docs/CLOUDFLARE.md`; until its step 6, Vercel above is production.
 
 ## Checking a change
 

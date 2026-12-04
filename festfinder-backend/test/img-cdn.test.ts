@@ -197,13 +197,13 @@ describe('imageCdnFrom: what production asks Vercel and the public origin', () =
   before(() => {
     globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
       calls.push({ url: String(url), init });
-      return new Response(String(url).includes('api.vercel.com') ? '{}' : 'webp', { status: 200 });
+      return new Response(/api\.(vercel|cloudflare)\.com/.test(String(url)) ? '{}' : 'webp', { status: 200 });
     }) as typeof fetch;
   });
   after(() => { globalThis.fetch = realFetch; });
 
   it('is off in the tests and in development: nothing is purged or warmed', () => {
-    const cdn = imageCdnFrom(loadConfig({ env: 'test', imgPurge: null, imgWarmOrigin: null }), () => {});
+    const cdn = imageCdnFrom(loadConfig({ env: 'test', imgPurge: null, cfPurge: null, imgWarmOrigin: null }), () => {});
     assert.deepEqual([cdn.purge, cdn.warm], [null, null]);
   });
 
@@ -217,5 +217,15 @@ describe('imageCdnFrom: what production asks Vercel and the public origin', () =
     assert.deepEqual(JSON.parse(purge.init!.body as string), { tags: ['img-aaa', 'img-bbb'] });
     await cdn.warm!('/img/828x466/abc.webp');
     assert.equal(calls.at(-1)!.url, 'https://feestfinder.com/img/828x466/abc.webp');
+  });
+
+  it('deletes the tags from the Cloudflare zone\'s cache, with the token', async () => {
+    const cdn = imageCdnFrom(loadConfig({ env: 'test', imgPurge: null, cfPurge: { zoneId: 'zone_123', token: 'cf-token' }, imgWarmOrigin: null }), () => {});
+    await cdn.purge!(['img-aaa']);
+    const purge = calls.find((c) => c.url.includes('api.cloudflare.com'))!;
+    assert.equal(purge.url, 'https://api.cloudflare.com/client/v4/zones/zone_123/purge_cache');
+    assert.equal(purge.init!.method, 'POST');
+    assert.equal((purge.init!.headers as Record<string, string>).authorization, 'Bearer cf-token');
+    assert.deepEqual(JSON.parse(purge.init!.body as string), { tags: ['img-aaa'] });
   });
 });

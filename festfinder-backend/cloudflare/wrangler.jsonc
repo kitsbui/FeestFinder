@@ -1,0 +1,41 @@
+// The API (api.feestfinder.com) on Cloudflare: a Worker (src/worker.ts) in front of the Node API
+// running in a Cloudflare Container built from ../Dockerfile. `npm run deploy` from this folder
+// builds the image (Docker must be running) and deploys both. Setup: docs/CLOUDFLARE.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "feestfinder-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-29",
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "Api",
+      "image": "../Dockerfile",
+      // The repository's root: the image also carries festfinder-frontend/ui, which the API serves at /ui.
+      "image_build_context": "../..",
+      // 1/2 vCPU and 4 GiB: sharp resizes pictures (GET /img) and mpg123 reads MP3s in memory.
+      "instance_type": "standard-1",
+      "max_instances": 4
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "API", "class_name": "Api" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Api"] }],
+  "vars": {
+    "API_INSTANCES": "2",
+    // Start the containers in Asia-Pacific, next to the Supabase database in Tokyo.
+    "API_LOCATION": "apac",
+    // Everything below reaches the container as its environment (src/worker.ts), as do the
+    // secrets: DATABASE_URL, TICKET_SIGNING_SECRET, WEB_PROXY_SECRET, GOOGLE_CLIENT_SECRET… (docs/CLOUDFLARE.md).
+    "FF_ENV": "production",
+    "PUBLIC_BASE_URL": "https://feestfinder.com",
+    "CORS_ORIGINS": "https://feestfinder.com",
+    "COOKIE_SECURE": "true",
+    // pg_cron calls /internal/jobs every minute; the containers run no timers of their own.
+    "JOBS_ENABLED": "false",
+    "RELEASE": "cloudflare"
+  }
+  // Once feestfinder.com's zone is on Cloudflare, uncomment (the cache in src/worker.ts needs a custom domain):
+  // , "routes": [{ "pattern": "api.feestfinder.com", "custom_domain": true }]
+}

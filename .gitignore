@@ -41,3 +41,9 @@ festfinder-web/public/sw.js
 .claude/skills/impeccable/scripts/bin/
 .agents/skills/impeccable/scripts/bin/
 .arena/
+
+# Cloudflare: OpenNext's build, Wrangler's local state and local secrets
+.open-next/
+.wrangler/
+.dev.vars*
+!.dev.vars.example

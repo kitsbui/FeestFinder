@@ -1,0 +1,50 @@
+// The site (feestfinder.com) on Cloudflare Workers, built by OpenNext: `npm run cf:build`, then
+// `npm run cf:deploy`. The steps to create the bucket, the database and the secrets are in
+// docs/CLOUDFLARE.md at the repository's root.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "feestfinder-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  // Run next to the API's database (Supabase in Tokyo) rather than next to each visitor: a page
+  // makes several reads from the API and one round trip each way is cheaper than many.
+  "placement": { "mode": "smart" },
+  "observability": { "enabled": true },
+  "vars": {
+    // src/proxy.ts signs what it forwards with the visitor's address from CF-Connecting-IP
+    // (Cloudflare's edge sets it and overwrites anything a client sent).
+    "FF_EDGE": "cloudflare",
+    // Also needed at build time (next.config.ts writes it into the rewrites): docs/CLOUDFLARE.md.
+    "FF_API_ORIGIN": "https://api.feestfinder.com",
+    "SITE_URL": "https://feestfinder.com"
+    // Secret, set with `npx wrangler secret put WEB_PROXY_SECRET`: the same value as the API's.
+  },
+  // Once feestfinder.com's zone is on Cloudflare, uncomment to serve the site there. www is not
+  // served: a Redirect Rule sends it to feestfinder.com (docs/CLOUDFLARE.md, step 6).
+  // "routes": [{ "pattern": "feestfinder.com", "custom_domain": true }],
+  "services": [
+    // OpenNext calls itself to render a page again in the background; the name must be this worker's.
+    { "binding": "WORKER_SELF_REFERENCE", "service": "feestfinder-web" }
+  ],
+  "r2_buckets": [
+    // ISR pages (open-next.config.ts). Create it once: npx wrangler r2 bucket create feestfinder-web-cache
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "feestfinder-web-cache" }
+  ],
+  "d1_databases": [
+    // revalidatePath's tags. Create it once (npx wrangler d1 create feestfinder-web-tags) and paste its id here.
+    { "binding": "NEXT_TAG_CACHE_D1", "database_name": "feestfinder-web-tags", "database_id": "REPLACE_WITH_D1_DATABASE_ID" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }
+  ]
+}

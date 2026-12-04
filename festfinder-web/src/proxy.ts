@@ -14,13 +14,18 @@ import { cookieLang, LANG_COOKIE, langRedirect } from './kd/lang-pref';
  * country and this site's origin (so Google sign-in comes back here), signed by the secret.
  * Without it, the API sees the request as before.
  *
- * Signed only on Vercel, whose edge sets X-Forwarded-For itself: anywhere else a client could put
- * any address there, and this would sign it.
+ * Signed only behind an edge that names the visitor itself and overwrites what a client sent:
+ * Vercel's (X-Forwarded-For, X-Vercel-IP-Country) or Cloudflare's (CF-Connecting-IP, CF-IPCountry;
+ * wrangler.jsonc sets FF_EDGE=cloudflare). Anywhere else a client could put any address there, and
+ * this would sign it.
  */
 
 /** Where the FeestFinder API runs (as in next.config.ts). */
 const API = process.env.FF_API_ORIGIN ?? 'http://localhost:4000';
-const SECRET = process.env.VERCEL === '1' ? (process.env.WEB_PROXY_SECRET ?? '').trim() : '';
+/** Which edge sits in front of this app. Read per request: on Workers the bindings fill process.env once a request arrives. */
+const edge = (): 'vercel' | 'cloudflare' | null =>
+  process.env.VERCEL === '1' ? 'vercel' : process.env.FF_EDGE === 'cloudflare' ? 'cloudflare' : null;
+const secret = () => (edge() ? (process.env.WEB_PROXY_SECRET ?? '').trim() : '');
 /**
  * A preview of this app talks to a preview of the API, which Vercel Authentication guards: the
  * API project's "Protection Bypass for Automation" secret lets this server through (README, Deploy
@@ -81,12 +86,18 @@ export async function proxy(request: NextRequest) {
   if (SESSION.test(request.headers.get('cookie') ?? '')) headers.set('x-ff-session', '1');
   // Unencoded, so the body passes through as it came (fetch would decode it and keep the header).
   headers.set('accept-encoding', 'identity');
-  // Vercel sets X-Forwarded-For to the visitor's address and overwrites anything a client sent.
-  const ip = (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || request.headers.get('x-real-ip');
+  // The edge names the visitor and overwrites anything a client sent: Vercel in X-Forwarded-For,
+  // Cloudflare in CF-Connecting-IP (its X-Forwarded-For keeps what the client sent, before the address).
+  const onCloudflare = edge() === 'cloudflare';
+  const ip = onCloudflare
+    ? request.headers.get('cf-connecting-ip')
+    : (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || request.headers.get('x-real-ip');
+  for (const h of [...headers.keys()]) if (h.startsWith('cf-')) headers.delete(h);
+  const SECRET = secret();
   if (SECRET.length >= 32 && ip) {
     headers.set('x-ff-web-secret', SECRET);
     headers.set('x-ff-client-ip', ip);
-    const country = request.headers.get('x-vercel-ip-country');
+    const country = request.headers.get(onCloudflare ? 'cf-ipcountry' : 'x-vercel-ip-country');
     if (country) headers.set('x-ff-client-country', country);
     // The address the visitor used (Vercel's edge sets these); the API takes it only if it is one of ours.
     const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');

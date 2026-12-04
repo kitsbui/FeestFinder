@@ -1,0 +1,97 @@
+name: Cloudflare
+
+# The move from Vercel to Cloudflare (docs/CLOUDFLARE.md).
+# - On a pull request that touches what Cloudflare runs: the API's image builds and answers
+#   /health, the API's Worker typechecks and the site builds for Workers.
+# - By hand (Actions → Cloudflare → Run workflow): deploy the API (Worker + Container) and the
+#   site. Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  pull_request:
+    paths:
+      - 'festfinder-backend/**'
+      - 'festfinder-frontend/**'
+      - 'festfinder-web/**'
+      - '.dockerignore'
+      - '.github/workflows/cloudflare.yml'
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'What to deploy'
+        type: choice
+        options: [both, api, web]
+        default: both
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Image, Worker and site build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build the API's image
+        run: docker build -f festfinder-backend/Dockerfile -t feestfinder-api .
+
+      # On its embedded database (development), so no Supabase is needed: the image starts,
+      # runs its migrations and answers.
+      - name: The image answers /health
+        run: |
+          docker run -d --name api -p 8080:8080 -e NODE_ENV=development -e HOST=0.0.0.0 -e PGLITE_DIR=/tmp/pglite -e UPLOAD_DIR=/tmp/uploads feestfinder-api
+          for i in $(seq 1 60); do curl -fsS http://localhost:8080/health && exit 0; sleep 2; done
+          docker logs api; exit 1
+
+      - name: The API's Worker typechecks
+        working-directory: festfinder-backend/cloudflare
+        run: npm ci --no-audit --no-fund && npm run typecheck
+
+      - name: The site builds for Workers
+        working-directory: festfinder-web
+        env:
+          FF_API_ORIGIN: https://api.feestfinder.com
+          SITE_URL: https://feestfinder.com
+        run: npm ci --no-audit --no-fund && npm run cf:build
+
+  deploy:
+    name: Deploy
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Deploy the API (Worker and Container)
+        if: inputs.deploy != 'web'
+        working-directory: festfinder-backend/cloudflare
+        run: npm ci --no-audit --no-fund && npx wrangler deploy
+
+      - name: Deploy the site
+        if: inputs.deploy != 'api'
+        working-directory: festfinder-web
+        env:
+          # Written into the rewrites at build time (next.config.ts); keep it equal to wrangler.jsonc's.
+          FF_API_ORIGIN: https://api.feestfinder.com
+          SITE_URL: https://feestfinder.com
+          # The map's hosts go into the CSP at build time: repository variables, the API's values.
+          MAP_TILES_URL: ${{ vars.MAP_TILES_URL }}
+          MAP_OVERVIEW_URL: ${{ vars.MAP_OVERVIEW_URL }}
+          MAP_GLYPHS_URL: ${{ vars.MAP_GLYPHS_URL }}
+        run: npm ci --no-audit --no-fund && npm run cf:deploy
